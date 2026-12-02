@@ -1,8 +1,17 @@
 import { useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, UserPlus, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  UserPlus,
+  X,
+  AlertCircle,
+  CheckCircle2,
+  Loader2,
+} from "lucide-react";
 import { employmentData } from "../data/employmentData.js";
 import StepIndicator, { registrationSteps } from "./registration/StepIndicator";
-
+import { createClient } from "../api/clientApi";
 import PersonalInformation from "./registration/PersonalInformation";
 import EmploymentStatus from "./registration/EmploymentStatus";
 import JobPreference from "./registration/JobPreference";
@@ -12,8 +21,9 @@ import TechnicalVocationalTraining from "./registration/TechnicalVocationalTrain
 import EligibilityProfessionalLicense from "./registration/EligibilityProfessionalLicense";
 import WorkExperience from "./registration/WorkExperience";
 import OtherSkills from "./registration/OtherSkills";
+import { toUpperCaseDeep } from "../utils/fromHelpers.js";
 
-const TEST_MODE = true;
+const TEST_MODE = false;
 
 const initialForm = {
   firstName: "",
@@ -122,6 +132,12 @@ export default function ClientForm({ onClose, onSubmit }) {
   const [currentStep, setCurrentStep] = useState(0);
   const formRef = useRef(null);
 
+  const [showConfirmation, setShowConfirmation] = useState(false);
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const [savedClient, setSavedClient] = useState(null);
+
   const update = (field, value) => {
     setForm((prev) => ({
       ...prev,
@@ -142,38 +158,79 @@ export default function ClientForm({ onClose, onSubmit }) {
   const goNext = () => {
     if (!TEST_MODE && !formRef.current?.reportValidity()) return;
 
-    setCurrentStep((prev) => Math.min(prev + 1, registrationSteps.length - 1));
+    setCurrentStep((prev) => Math.min(prev + 1, stageComponents.length - 1));
   };
+
   const goPrevious = () => {
     setCurrentStep((prev) => Math.max(prev - 1, 0));
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
+  const handleOpenConfirmation = () => {
+    if (currentStep !== stageComponents.length - 1) return;
 
     if (!TEST_MODE && !formRef.current?.reportValidity()) return;
 
-    onSubmit({
-      ...form,
-      presentAddress: { ...form.presentAddress },
-      disabilities: [...form.disabilities],
-      preferredIndustries: [...form.preferredIndustries],
-      languages: form.languages.map((item) => ({ ...item })),
-      educationBackground: {
-        elementary: { ...form.educationBackground.elementary },
-        secondary: { ...form.educationBackground.secondary },
-        tertiary: { ...form.educationBackground.tertiary },
-        graduateStudies: { ...form.educationBackground.graduateStudies },
-      },
-      technicalTrainings: form.technicalTrainings.map((item) => ({ ...item })),
-      eligibilities: form.eligibilities.map((item) => ({ ...item })),
-      professionalLicenses: form.professionalLicenses.map((item) => ({
-        ...item,
-      })),
-      workExperiences: form.workExperiences.map((item) => ({ ...item })),
-      otherSkills: [...form.otherSkills],
-      otherSkillsSpecify: form.otherSkillsSpecify,
-    });
+    setSaveError("");
+    setShowConfirmation(true);
+  };
+
+  const confirmSave = async () => {
+    if (isSaving) return;
+
+    setIsSaving(true);
+    setSaveError("");
+
+    try {
+      const payload = {
+        ...form,
+        presentAddress: { ...form.presentAddress },
+        disabilities: [...form.disabilities],
+        preferredEmploymentTypes: [...form.preferredEmploymentTypes],
+        preferredOccupations: [...form.preferredOccupations],
+        preferredLocalLocations: [...form.preferredLocalLocations],
+        preferredOverseasLocations: [...form.preferredOverseasLocations],
+        languages: form.languages.map((item) => ({ ...item })),
+        educationBackground: {
+          elementary: { ...form.educationBackground.elementary },
+          secondary: { ...form.educationBackground.secondary },
+          tertiary: { ...form.educationBackground.tertiary },
+          graduateStudies: {
+            ...form.educationBackground.graduateStudies,
+          },
+        },
+        technicalTrainings: form.technicalTrainings.map((item) => ({
+          ...item,
+        })),
+        eligibilities: form.eligibilities.map((item) => ({
+          ...item,
+        })),
+        professionalLicenses: form.professionalLicenses.map((item) => ({
+          ...item,
+        })),
+        workExperiences: form.workExperiences.map((item) => ({
+          ...item,
+        })),
+        otherSkills: [...form.otherSkills],
+      };
+
+      const saved = await createClient(toUpperCaseDeep(payload));
+
+      setSavedClient(saved);
+      setShowConfirmation(false);
+      setShowSuccess(true);
+    } catch (error) {
+      setSaveError(error.message || "Something went wrong while saving.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const finishRegistration = () => {
+    if (savedClient) {
+      onSubmit?.(savedClient);
+    }
+
+    onClose?.();
   };
 
   const CurrentStage = stageComponents[currentStep];
@@ -204,12 +261,10 @@ export default function ClientForm({ onClose, onSubmit }) {
             <X size={19} />
           </button>
         </div>
-        {/* Progress */}
         <StepIndicator currentStep={currentStep} />
-        {/* Form Content */}
         <form
           ref={formRef}
-          onSubmit={handleSubmit}
+          onSubmit={(e) => e.preventDefault()}
           className="flex min-h-0 flex-1 flex-col"
         >
           <div className="flex-1 overflow-y-auto px-5 py-6 sm:px-7">
@@ -244,7 +299,7 @@ export default function ClientForm({ onClose, onSubmit }) {
               )}
             </button>
 
-            {currentStep < registrationSteps.length - 1 ? (
+            {currentStep < stageComponents.length - 1 ? (
               <button
                 type="button"
                 onClick={goNext}
@@ -255,7 +310,8 @@ export default function ClientForm({ onClose, onSubmit }) {
               </button>
             ) : (
               <button
-                type="submit"
+                type="button"
+                onClick={handleOpenConfirmation}
                 className="flex items-center gap-2 rounded-lg bg-peso-700 px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-peso-900"
               >
                 <Check size={16} />
@@ -265,6 +321,106 @@ export default function ClientForm({ onClose, onSubmit }) {
           </div>
         </form>
       </div>
+      {/* Confirmation Modal */}
+      {showConfirmation && (
+        <div className="absolute inset-0 z-[70] flex items-center justify-center bg-slate-950/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-peso-50 text-peso-700">
+              <AlertCircle size={28} />
+            </div>
+
+            <h3 className="text-center text-lg font-bold text-slate-800">
+              Confirm Client Registration
+            </h3>
+
+            <p className="mt-2 text-center text-sm leading-relaxed text-slate-500">
+              Are you sure you want to save this client's registration
+              information? Please make sure all details are correct.
+            </p>
+
+            {saveError && (
+              <div className="mt-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-600">
+                <AlertCircle size={17} className="mt-0.5 shrink-0" />
+                <span>{saveError}</span>
+              </div>
+            )}
+
+            <div className="mt-6 flex gap-3">
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={() => {
+                  setShowConfirmation(false);
+                  setSaveError("");
+                }}
+                className="flex-1 rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
+              >
+                Go Back
+              </button>
+
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={confirmSave}
+                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-peso-700 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-peso-900 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isSaving ? (
+                  <>
+                    <Loader2 size={15} className="animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  <>
+                    <Check size={15} />
+                    Confirm & Save
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Success Modal */}
+      {showSuccess && (
+        <div className="absolute inset-0 z-[80] flex items-center justify-center bg-slate-950/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-7 text-center shadow-2xl">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-50 text-green-600">
+              <CheckCircle2 size={34} />
+            </div>
+
+            <h3 className="text-lg font-bold text-slate-800">
+              Registration Successful!
+            </h3>
+
+            <p className="mt-2 text-sm leading-relaxed text-slate-500">
+              The client has been successfully registered and saved to the PESO
+              database.
+            </p>
+
+            {savedClient && (
+              <div className="mt-5 rounded-xl border border-slate-100 bg-slate-50 p-4">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Registered Client
+                </p>
+
+                <p className="mt-1 font-semibold text-slate-800">
+                  {savedClient.firstName} {savedClient.middleName}{" "}
+                  {savedClient.lastName} {savedClient.suffix}
+                </p>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={finishRegistration}
+              className="mt-6 w-full rounded-lg bg-peso-700 px-5 py-3 text-xs font-semibold text-white transition hover:bg-peso-900"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

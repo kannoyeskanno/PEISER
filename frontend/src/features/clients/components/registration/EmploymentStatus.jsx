@@ -1,20 +1,30 @@
 import { SectionHeading, TextInput } from "./FormComponents";
 
-export default function EmploymentStatus({ form, update, employmentData }) {
-  const isEmployed = form.employmentStatus === "Employed";
+const employmentStatuses = ["EMPLOYED", "UNEMPLOYED"];
 
-  const categories = employmentData?.[form.employmentStatus]?.categories || [];
+export default function EmploymentStatus({ form, update, employmentData }) {
+  const isEmployed = form.employmentStatus === "EMPLOYED";
+
+  // Keep compatibility with the existing employmentData.js keys.
+  const employmentDataKey = isEmployed ? "Employed" : "Unemployed";
+
+  const categories =
+    employmentData?.[employmentDataKey]?.categories?.map((item) =>
+      item.toUpperCase(),
+    ) || [];
 
   const selfEmployedCategories =
-    employmentData?.Employed?.subcategories?.["Self-Employed"] || [];
+    employmentData?.Employed?.subcategories?.["Self-Employed"]?.map((item) =>
+      item.toUpperCase(),
+    ) || [];
 
   const hasSelfEmployedSelection =
-    isEmployed && form.employmentCategory === "Self-Employed";
+    isEmployed && form.employmentCategory === "SELF-EMPLOYED";
 
-  const hasOtherSelection = form.employmentCategory === "Others";
+  const hasOtherSelection = form.employmentCategory === "OTHERS";
 
   const hasAbroadSelection =
-    !isEmployed && form.employmentCategory === "Terminated / Laid Off (abroad)";
+    !isEmployed && form.employmentCategory === "TERMINATED / LAID OFF (ABROAD)";
 
   const handleStatusChange = (value) => {
     update("employmentStatus", value);
@@ -34,7 +44,7 @@ export default function EmploymentStatus({ form, update, employmentData }) {
   };
 
   const radioCard = (selected) =>
-    `flex cursor-pointer items-center gap-3 rounded-xl border p-4 text-sm transition ${
+    `flex cursor-pointer items-center gap-3 rounded-xl border p-4 text-sm uppercase transition ${
       selected
         ? "border-peso-700 bg-peso-50 text-peso-900 ring-1 ring-peso-700/20"
         : "border-slate-200 bg-white text-slate-700 hover:border-peso-400 hover:bg-slate-50"
@@ -50,7 +60,7 @@ export default function EmploymentStatus({ form, update, employmentData }) {
       {/* EMPLOYMENT STATUS */}
       <section className="rounded-xl border border-slate-200 bg-white p-5">
         <div className="mb-4">
-          <h3 className="text-sm font-semibold text-slate-800">
+          <h3 className="text-sm font-semibold uppercase text-slate-800">
             Current Employment
           </h3>
           <p className="mt-1 text-xs text-slate-500">
@@ -59,7 +69,7 @@ export default function EmploymentStatus({ form, update, employmentData }) {
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          {["Employed", "Unemployed"].map((status) => {
+          {employmentStatuses.map((status) => {
             const selected = form.employmentStatus === status;
 
             return (
@@ -75,8 +85,8 @@ export default function EmploymentStatus({ form, update, employmentData }) {
 
                 <div>
                   <p className="font-semibold">{status}</p>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    {status === "Employed"
+                  <p className="mt-0.5 text-xs normal-case text-slate-500">
+                    {status === "EMPLOYED"
                       ? "Currently has a job or livelihood"
                       : "Currently without employment"}
                   </p>
@@ -91,7 +101,7 @@ export default function EmploymentStatus({ form, update, employmentData }) {
       {form.employmentStatus && (
         <section className="rounded-xl border border-slate-200 bg-white p-5">
           <div className="mb-4">
-            <h3 className="text-sm font-semibold text-slate-800">
+            <h3 className="text-sm font-semibold uppercase text-slate-800">
               {isEmployed ? "Employment Category" : "Unemployment Category"}
             </h3>
             <p className="mt-1 text-xs text-slate-500">
@@ -125,7 +135,7 @@ export default function EmploymentStatus({ form, update, employmentData }) {
       {hasSelfEmployedSelection && (
         <section className="rounded-xl border border-peso-200 bg-peso-50/40 p-5">
           <div className="mb-4">
-            <h3 className="text-sm font-semibold text-slate-800">
+            <h3 className="text-sm font-semibold uppercase text-slate-800">
               Type of Self-Employment / Livelihood
             </h3>
             <p className="mt-1 text-xs text-slate-500">
@@ -156,7 +166,7 @@ export default function EmploymentStatus({ form, update, employmentData }) {
             })}
           </div>
 
-          {form.selfEmploymentType === "Others" && (
+          {form.selfEmploymentType === "OTHERS" && (
             <div className="mt-5 border-t border-peso-200 pt-4">
               <TextInput
                 label="Please Specify Livelihood"
@@ -172,7 +182,7 @@ export default function EmploymentStatus({ form, update, employmentData }) {
       {/* CONDITIONAL DETAILS */}
       {(hasOtherSelection || hasAbroadSelection) && (
         <section className="rounded-xl border border-slate-200 bg-slate-50 p-5">
-          <h3 className="mb-4 text-sm font-semibold text-slate-800">
+          <h3 className="mb-4 text-sm font-semibold uppercase text-slate-800">
             Additional Information
           </h3>
 

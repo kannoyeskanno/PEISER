@@ -1,25 +1,41 @@
 import { SectionHeading, TextInput } from "./FormComponents";
 
-const employmentTypes = ["Full-Time", "Part-Time"];
+const employmentTypes = ["FULL-TIME", "PART-TIME"];
 const inputRows = [1, 2, 3];
 
 export default function JobPreference({ form, update }) {
   const toggleEmploymentType = (value) => {
     const current = form.preferredEmploymentTypes || [];
 
-    update(
-      "preferredEmploymentTypes",
-      current.includes(value)
-        ? current.filter((item) => item !== value)
-        : [...current, value],
-    );
+    const normalizedCurrent = current.map((item) => String(item).toUpperCase());
+
+    const updated = normalizedCurrent.includes(value)
+      ? normalizedCurrent.filter((item) => item !== value)
+      : [...normalizedCurrent, value];
+
+    update("preferredEmploymentTypes", updated);
   };
 
   const updateArrayField = (field, index, value) => {
-    const updated = [...(form[field] || ["", "", ""])];
-    updated[index] = value;
+    const current = form[field] || ["", "", ""];
+    const updated = [...current];
+
+    updated[index] = value.toUpperCase();
+
     update(field, updated);
   };
+
+  const handleLocationToggle = (field, locationsField, checked) => {
+    update(field, checked);
+
+    if (!checked) {
+      update(locationsField, ["", "", ""]);
+    }
+  };
+
+  const preferredTypes = (form.preferredEmploymentTypes || []).map((item) =>
+    String(item).toUpperCase(),
+  );
 
   return (
     <div className="space-y-6">
@@ -49,12 +65,11 @@ export default function JobPreference({ form, update }) {
                   >
                     <input
                       type="checkbox"
-                      checked={(form.preferredEmploymentTypes || []).includes(
-                        type,
-                      )}
+                      checked={preferredTypes.includes(type)}
                       onChange={() => toggleEmploymentType(type)}
                       className="h-4 w-4 accent-peso-700"
                     />
+
                     {type}
                   </label>
                 ))}
@@ -93,13 +108,14 @@ export default function JobPreference({ form, update }) {
               <label className="mb-4 flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700">
                 <input
                   type="checkbox"
-                  checked={form.preferLocal || false}
-                  onChange={(e) => {
-                    update("preferLocal", e.target.checked);
-                    if (!e.target.checked) {
-                      update("preferredLocalLocations", ["", "", ""]);
-                    }
-                  }}
+                  checked={Boolean(form.preferLocal)}
+                  onChange={(e) =>
+                    handleLocationToggle(
+                      "preferLocal",
+                      "preferredLocalLocations",
+                      e.target.checked,
+                    )
+                  }
                   className="h-4 w-4 accent-peso-700"
                 />
                 Local
@@ -134,13 +150,14 @@ export default function JobPreference({ form, update }) {
               <label className="mb-4 flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700">
                 <input
                   type="checkbox"
-                  checked={form.preferOverseas || false}
-                  onChange={(e) => {
-                    update("preferOverseas", e.target.checked);
-                    if (!e.target.checked) {
-                      update("preferredOverseasLocations", ["", "", ""]);
-                    }
-                  }}
+                  checked={Boolean(form.preferOverseas)}
+                  onChange={(e) =>
+                    handleLocationToggle(
+                      "preferOverseas",
+                      "preferredOverseasLocations",
+                      e.target.checked,
+                    )
+                  }
                   className="h-4 w-4 accent-peso-700"
                 />
                 Overseas

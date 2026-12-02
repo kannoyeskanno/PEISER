@@ -6,7 +6,7 @@ import {
   SelectInput,
   TextInput,
 } from "./FormComponents";
-
+import { barangays } from "../../data/barangays.js";
 const disabilityOptions = [
   "Visual Disability",
   "Hearing Disability",
@@ -26,6 +26,20 @@ const civilStatusOptions = [
 ];
 
 const suffixOptions = ["Jr.", "Sr.", "II", "III", "IV"];
+
+const religionOptions = [
+  "Roman Catholic",
+  "Islam",
+  "Iglesia ni Cristo",
+  "Born Again Christian",
+  "Evangelical",
+  "Seventh-day Adventist",
+  "Jehovah's Witnesses",
+  "Baptist",
+  "Protestant",
+  "Others",
+  "Prefer Not to Say",
+];
 
 export default function PersonalInformation({ form, update, updateAddress }) {
   const toggleDisability = (value) => {
@@ -102,31 +116,33 @@ export default function PersonalInformation({ form, update, updateAddress }) {
             onChange={(e) => update("birthdate", e.target.value)}
           />
 
-          <div>
-            <RadioGroup
-              label="Sex"
-              name="sex"
-              required
-              options={["Male", "Female"]}
-              value={form.sex}
-              onChange={(value) => update("sex", value)}
-            />
-          </div>
-
-          <TextInput
-            label="Religion"
-            value={form.religion}
-            onChange={(e) => update("religion", e.target.value)}
-            placeholder="Enter religion"
+          <RadioGroup
+            label="Sex"
+            name="sex"
+            required
+            options={["Male", "Female"]}
+            value={form.sex}
+            onChange={(value) => update("sex", value)}
           />
 
           <SelectInput
-            label="Civil Status"
-            required
-            options={civilStatusOptions}
-            value={form.civilStatus}
-            onChange={(e) => update("civilStatus", e.target.value)}
+            label="Religion"
+            options={religionOptions}
+            value={form.religion}
+            onChange={(e) => update("religion", e.target.value)}
+            placeholder="SELECT RELIGION"
           />
+
+          <div className="sm:col-span-2">
+            <RadioGroup
+              label="Civil Status"
+              name="civilStatus"
+              required
+              options={civilStatusOptions}
+              value={form.civilStatus}
+              onChange={(value) => update("civilStatus", value)}
+            />
+          </div>
 
           <TextInput
             label="TIN Number"
@@ -171,12 +187,13 @@ export default function PersonalInformation({ form, update, updateAddress }) {
             placeholder="Village or subdivision"
           />
 
-          <TextInput
+          <SelectInput
             label="Barangay"
             required
             value={form.presentAddress.barangay}
             onChange={(e) => updateAddress("barangay", e.target.value)}
-            placeholder="Enter barangay"
+            options={barangays}
+            placeholder="Select barangay"
           />
 
           <TextInput

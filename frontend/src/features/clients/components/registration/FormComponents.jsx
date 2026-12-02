@@ -3,7 +3,12 @@ const inputClass =
 
 const labelClass = "mb-1.5 block text-xs font-semibold text-slate-600";
 
-export function FormField({ label, required, children, className = "" }) {
+export function FormField({
+  label,
+  required = false,
+  children,
+  className = "",
+}) {
   return (
     <div className={className}>
       <label className={labelClass}>
@@ -18,18 +23,27 @@ export function TextInput({
   label,
   required = false,
   className = "",
+  onChange,
   ...props
 }) {
   return (
     <FormField label={label} required={required} className={className}>
-      <input required={required} className={inputClass} {...props} />
+      <input
+        {...props}
+        required={required}
+        className={`${inputClass} uppercase`}
+        onChange={(e) => {
+          e.target.value = e.target.value.toUpperCase();
+          onChange?.(e);
+        }}
+      />
     </FormField>
   );
 }
 
 export function SelectInput({
   label,
-  options,
+  options = [],
   required = false,
   placeholder = "Select an option",
   className = "",
@@ -37,8 +51,9 @@ export function SelectInput({
 }) {
   return (
     <FormField label={label} required={required} className={className}>
-      <select required={required} className={inputClass} {...props}>
+      <select {...props} required={required} className={inputClass}>
         <option value="">{placeholder}</option>
+
         {options.map((option) => (
           <option key={option} value={option}>
             {option}
@@ -51,7 +66,7 @@ export function SelectInput({
 
 export function RadioGroup({
   label,
-  options,
+  options = [],
   value,
   onChange,
   name,
