@@ -83,3 +83,131 @@ export const createProgram = async (req, res) => {
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
+
+
+export const addProgramEvent = async (req, res) => {
+  try {
+    const { eventName, eventDate, remarks } = req.body;
+
+    if (!eventName?.trim() || !eventDate) {
+      return res.status(400).json({
+        success: false,
+        message: "Event name and event date are required.",
+      });
+    }
+
+    const program = await Program.findById(req.params.programId);
+
+    if (!program) {
+      return res.status(404).json({
+        success: false,
+        message: "Program not found.",
+      });
+    }
+
+    program.events.push({
+      eventName: eventName.trim(),
+      eventDate,
+      remarks: remarks?.trim() || "",
+    });
+
+    await program.save();
+
+    res.status(201).json({
+      success: true,
+      message: "Event added successfully.",
+      program,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message || "Unable to add event.",
+    });
+  }
+};
+
+// Edit an event
+export const updateProgramEvent = async (req, res) => {
+  try {
+    const { eventName, eventDate, remarks } = req.body;
+
+    const program = await Program.findById(req.params.programId);
+
+    if (!program) {
+      return res.status(404).json({
+        success: false,
+        message: "Program not found.",
+      });
+    }
+
+    const event = program.events.id(req.params.eventId);
+
+    if (!event) {
+      return res.status(404).json({
+        success: false,
+        message: "Event not found.",
+      });
+    }
+
+    if (!eventName?.trim() || !eventDate) {
+      return res.status(400).json({
+        success: false,
+        message: "Event name and event date are required.",
+      });
+    }
+
+    event.eventName = eventName.trim();
+    event.eventDate = eventDate;
+    event.remarks = remarks?.trim() || "";
+
+    await program.save();
+
+    res.json({
+      success: true,
+      message: "Event updated successfully.",
+      program,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message || "Unable to update event.",
+    });
+  }
+};
+
+// Delete an event
+export const deleteProgramEvent = async (req, res) => {
+  try {
+    const program = await Program.findById(req.params.programId);
+
+    if (!program) {
+      return res.status(404).json({
+        success: false,
+        message: "Program not found.",
+      });
+    }
+
+    const event = program.events.id(req.params.eventId);
+
+    if (!event) {
+      return res.status(404).json({
+        success: false,
+        message: "Event not found.",
+      });
+    }
+
+    event.deleteOne();
+    await program.save();
+
+    res.json({
+      success: true,
+      message: "Event deleted successfully.",
+      program,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message || "Unable to delete event.",
+    });
+  }
+};
