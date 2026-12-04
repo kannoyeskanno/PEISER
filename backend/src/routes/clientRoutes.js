@@ -1,15 +1,22 @@
-
 import { Router } from "express";
+
 import {
   createClient,
   getClients,
   getClientById,
+  getClientStats,
+  updateClient,
+  deleteClient,
 } from "../controllers/clientController.js";
 
 const router = Router();
 
+router.get("/stats", getClientStats);
 router.get("/", getClients);
 router.get("/:id", getClientById);
+
 router.post("/", createClient);
+router.put("/:id", updateClient);
+router.delete("/:id", deleteClient);
 
 export default router;

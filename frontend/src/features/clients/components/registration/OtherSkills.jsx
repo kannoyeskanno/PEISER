@@ -8,6 +8,17 @@ const skillOptions = [
   "EMBROIDERY",
   "PLUMBING",
   "CARPENTRY WORK",
+  "GARDENING",
+  "SEWING DRESSES",
+  "COMPUTER LITERATE",
+  "MASONRY",
+  "STENOGRAPHY",
+  "DOMESTIC CHORES",
+  "PAINTER/ARTIST",
+  "TAILORING",
+  "DRIVER",
+  "PAINTING JOBS",
+  "OTHERS",
 ];
 
 export default function OtherSkills({ form, update }) {

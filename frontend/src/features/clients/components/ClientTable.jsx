@@ -1,48 +1,145 @@
+import { useNavigate } from "react-router-dom";
 import { Eye, Pencil, Trash2 } from "lucide-react";
+import EmptyState from "../components/common/EmptyState";
 
 function StatusBadge({ status }) {
   const styles = {
-    Employed: "bg-emerald-50 text-emerald-700",
-    Unemployed: "bg-amber-50 text-amber-700",
-    Underemployed: "bg-blue-50 text-blue-700",
-    "Not in Labor Force": "bg-slate-100 text-slate-600",
+    EMPLOYED: "bg-emerald-50 text-emerald-700",
+    UNEMPLOYED: "bg-amber-50 text-amber-700",
+    UNDEREMPLOYED: "bg-blue-50 text-blue-700",
+    "NOT IN LABOR FORCE": "bg-slate-100 text-slate-600",
   };
+
+  const normalizedStatus = status?.toUpperCase() || "";
 
   return (
     <span
       className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-        styles[status] || styles["Not in Labor Force"]
+        styles[normalizedStatus] || "bg-slate-100 text-slate-600"
       }`}
     >
-      {status}
+      {status || "—"}
     </span>
   );
 }
 
-export default function ClientTable({ clients, onView, onEdit, onDelete }) {
+function formatDate(date) {
+  if (!date) return "—";
+
+  const [year, month, day] = String(date).split("-");
+
+  if (year && month && day) {
+    return new Date(
+      Number(year),
+      Number(month) - 1,
+      Number(day),
+    ).toLocaleDateString("en-PH", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
+  }
+
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) return "—";
+
+  return parsedDate.toLocaleDateString("en-PH", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+function getFullAddress(client) {
+  const address = client.presentAddress || {};
+
+  return (
+    [
+      address.houseNo,
+      address.street,
+      address.barangay,
+      address.municipality,
+      address.province,
+    ]
+      .filter(Boolean)
+      .join(", ") || "—"
+  );
+}
+
+function getDisability(client) {
+  const disabilities = Array.isArray(client.disabilities)
+    ? client.disabilities
+    : [];
+
+  const values = [...disabilities, client.disabilityOther].filter(Boolean);
+
+  return values.length ? values.join(", ") : "None";
+}
+
+function getEducation(client) {
+  const education = client.educationBackground || {};
+
+  const levels = [
+    education.graduateStudies,
+    education.tertiary,
+    education.secondary,
+    education.elementary,
+  ];
+
+  const latestEducation = levels.find(
+    (level) => level?.school || level?.course || level?.strand,
+  );
+
+  return (
+    latestEducation?.course ||
+    latestEducation?.strand ||
+    latestEducation?.school ||
+    "—"
+  );
+}
+
+function getEmploymentSubcategory(client) {
+  return (
+    client.employmentSubOther ||
+    client.selfEmploymentType ||
+    client.employmentOther ||
+    client.employmentCategory ||
+    "—"
+  );
+}
+
+export default function ClientTable({ clients = [], onEdit, onDelete }) {
+  const navigate = useNavigate();
+
+  const openClient = (client) => {
+    const clientId = client._id || client.id;
+
+    if (clientId) {
+      navigate(`/clients/${clientId}`);
+    }
+  };
+
   if (!clients.length) {
     return (
-      <div className="px-5 py-16 text-center">
-        <p className="text-sm font-semibold text-slate-600">
-          No client records found
-        </p>
-        <p className="mt-1 text-xs text-slate-400">
-          Try changing your search or filter criteria.
-        </p>
-      </div>
+      <EmptyState
+        title="No client records found"
+        description="There are currently no registered clients. New client records will appear here once added."
+      />
     );
   }
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[850px] text-left">
+      <table className="w-full min-w-[1250px] text-left">
         <thead className="border-y border-slate-100 bg-slate-50">
           <tr className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
             <th className="px-5 py-3.5">Client Information</th>
-            <th className="px-5 py-3.5">Client Code</th>
-            <th className="px-5 py-3.5">Barangay</th>
+            <th className="px-5 py-3.5">Complete Address</th>
+            <th className="px-5 py-3.5">Disability</th>
+            <th className="px-5 py-3.5">Contact Information</th>
             <th className="px-5 py-3.5">Education</th>
-            <th className="px-5 py-3.5">Employment Status</th>
+            <th className="px-5 py-3.5">Employment</th>
             <th className="px-5 py-3.5 text-right">Actions</th>
           </tr>
         </thead>
@@ -58,49 +155,95 @@ export default function ClientTable({ clients, onView, onEdit, onDelete }) {
               .filter(Boolean)
               .join(" ");
 
+            const clientId = client._id || client.id;
+
             return (
               <tr
-                key={client.id}
-                className="transition-colors hover:bg-slate-50/80"
+                key={clientId}
+                onClick={() => openClient(client)}
+                title="View client profile"
+                className="cursor-pointer transition-colors hover:bg-slate-50"
               >
-                <td className="px-5 py-4">
-                  <div className="flex items-center gap-3">
+                {/* CLIENT INFORMATION */}
+                <td className="min-w-[210px] px-5 py-4 align-top">
+                  <div className="flex items-start gap-3">
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-peso-50 text-xs font-bold text-peso-700">
-                      {client.firstName.charAt(0)}
-                      {client.lastName.charAt(0)}
+                      {client.firstName?.charAt(0) || ""}
+                      {client.lastName?.charAt(0) || ""}
                     </div>
 
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-xs font-semibold text-slate-700">
-                        {fullName}
+                        {fullName || "—"}
                       </p>
-                      <p className="mt-1 text-[10px] text-slate-400">
-                        {client.sex} · {client.contactNumber}
+
+                      <p className="mt-1 text-[11px] font-semibold text-peso-700">
+                        {client.clientCode || "—"}
+                      </p>
+
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        {client.sex || "—"}
+                      </p>
+
+                      <p className="mt-1 text-[11px] text-slate-400">
+                        {formatDate(client.birthdate)}
                       </p>
                     </div>
                   </div>
                 </td>
 
-                <td className="px-5 py-4 text-xs font-medium text-slate-500">
-                  {client.clientCode}
+                {/* ADDRESS */}
+                <td className="max-w-[220px] px-5 py-4 align-top">
+                  <p className="whitespace-normal text-xs leading-relaxed text-slate-600">
+                    {getFullAddress(client)}
+                  </p>
                 </td>
 
-                <td className="px-5 py-4 text-xs text-slate-600">
-                  {client.barangay}
+                {/* DISABILITY */}
+                <td className="max-w-[180px] px-5 py-4 align-top">
+                  <p className="whitespace-normal text-xs leading-relaxed text-slate-600">
+                    {getDisability(client)}
+                  </p>
                 </td>
 
-                <td className="px-5 py-4 text-xs text-slate-600">
-                  {client.education}
+                {/* CONTACT INFORMATION */}
+                <td className="min-w-[170px] px-5 py-4 align-top">
+                  <p className="text-xs text-slate-600">
+                    {client.contactNumber || "—"}
+                  </p>
+
+                  {client.email && (
+                    <p className="mt-1 break-all text-[11px] text-slate-400">
+                      {client.email}
+                    </p>
+                  )}
                 </td>
 
-                <td className="px-5 py-4">
+                {/* EDUCATION */}
+                <td className="max-w-[180px] px-5 py-4 align-top">
+                  <p className="whitespace-normal text-xs leading-relaxed text-slate-600">
+                    {getEducation(client)}
+                  </p>
+                </td>
+
+                {/* EMPLOYMENT */}
+                <td className="min-w-[160px] px-5 py-4 align-top">
                   <StatusBadge status={client.employmentStatus} />
+
+                  <p className="mt-2 whitespace-normal text-[11px] leading-relaxed text-slate-500">
+                    {getEmploymentSubcategory(client)}
+                  </p>
                 </td>
 
-                <td className="px-5 py-4">
+                {/* ACTIONS */}
+                <td className="px-5 py-4 align-top">
                   <div className="flex items-center justify-end gap-1">
                     <button
-                      onClick={() => onView(client)}
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        openClient(client);
+                      }}
                       title="View client"
                       className="rounded-md p-2 text-slate-400 hover:bg-blue-50 hover:text-blue-700"
                     >
@@ -108,7 +251,11 @@ export default function ClientTable({ clients, onView, onEdit, onDelete }) {
                     </button>
 
                     <button
-                      onClick={() => onEdit(client)}
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onEdit?.(client);
+                      }}
                       title="Edit client"
                       className="rounded-md p-2 text-slate-400 hover:bg-amber-50 hover:text-amber-700"
                     >
@@ -116,7 +263,11 @@ export default function ClientTable({ clients, onView, onEdit, onDelete }) {
                     </button>
 
                     <button
-                      onClick={() => onDelete(client)}
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onDelete?.(client);
+                      }}
                       title="Delete client"
                       className="rounded-md p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
                     >

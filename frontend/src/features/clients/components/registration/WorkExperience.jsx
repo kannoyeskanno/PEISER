@@ -130,8 +130,20 @@ export default function WorkExperience({ form, update }) {
                 options={employmentStatuses}
                 value={item.employmentStatus}
                 onChange={(e) => {
-                  updateExperience(index, "employmentStatus", e.target.value);
-                  updateExperience(index, "otherEmploymentStatus", "");
+                  const value = e.target.value;
+
+                  update(
+                    "workExperiences",
+                    experiences.map((experience, i) =>
+                      i === index
+                        ? {
+                            ...experience,
+                            employmentStatus: value,
+                            otherEmploymentStatus: "",
+                          }
+                        : experience,
+                    ),
+                  );
                 }}
               />
             </div>

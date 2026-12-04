@@ -4,6 +4,9 @@ import AppLayout from "./components/layout/AppLayout";
 
 import DashboardPage from "./features/dashboard/DashboardPage";
 import ClientsPage from "./features/clients/ClientsPage";
+import ClientDetailsPage from "./features/clients/pages/ClientDetailsPage";
+import ProgramsPage from "./features/programs/pages/ProgramsPage";
+import EmploymentPage from "./features/employment/pages/EmploymentPage";
 
 export default function App() {
   return (
@@ -13,18 +16,11 @@ export default function App() {
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/clients" element={<ClientsPage />} />
 
-        <Route
-          path="/programs"
-          element={<Placeholder title="Programs Management" />}
-        />
-        <Route
-          path="/enrollments"
-          element={<Placeholder title="Program Enrollments" />}
-        />
-        <Route
-          path="/employment"
-          element={<Placeholder title="Employment Services" />}
-        />
+        <Route path="/clients/:id" element={<ClientDetailsPage />} />
+        <Route path="/programs" element={<ProgramsPage />} />
+
+        <Route path="/employment" element={<EmploymentPage />} />
+
         <Route
           path="/job-fairs"
           element={<Placeholder title="Job Fairs & Activities" />}

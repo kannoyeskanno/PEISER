@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Users,
   UserPlus,
@@ -8,12 +8,15 @@ import {
   ChevronLeft,
   ChevronRight,
   X,
+  Loader2,
+  AlertCircle,
 } from "lucide-react";
 
 import ClientForm from "./components/ClientForm";
 import ClientTable from "./components/ClientTable";
 import ClientFilters from "./components/ClientFilters";
-import { mockClients } from "./data/mockClients";
+
+import { getClients, getClientStats, deleteClient } from "./api/clientApi";
 
 const PAGE_SIZE = 5;
 
@@ -49,11 +52,18 @@ function ClientDetails({ client, onClose }) {
     ["Birthdate", client.birthdate],
     ["Sex", client.sex],
     ["Contact Number", client.contactNumber],
-    ["Barangay", client.barangay],
-    ["Municipality", client.municipality],
+    ["Barangay", client.presentAddress?.barangay],
+    ["Municipality", client.presentAddress?.municipality],
     ["Education", client.education],
     ["Employment Status", client.employmentStatus],
-    ["Date Registered", client.registeredAt],
+    [
+      "Date Registered",
+      client.createdAt
+        ? new Date(client.createdAt).toLocaleDateString()
+        : client.registeredAt
+          ? new Date(client.registeredAt).toLocaleDateString()
+          : "",
+    ],
   ];
 
   return (
@@ -68,7 +78,8 @@ function ClientDetails({ client, onClose }) {
               Master record information
             </p>
           </div>
-          <button onClick={onClose} aria-label="Close details">
+
+          <button type="button" onClick={onClose} aria-label="Close details">
             <X size={20} className="text-slate-400" />
           </button>
         </div>
@@ -88,6 +99,7 @@ function ClientDetails({ client, onClose }) {
 
         <div className="flex justify-end border-t border-slate-100 bg-slate-50 p-4">
           <button
+            type="button"
             onClick={onClose}
             className="rounded-lg bg-peso-700 px-5 py-2.5 text-xs font-semibold text-white hover:bg-peso-900"
           >
@@ -100,123 +112,128 @@ function ClientDetails({ client, onClose }) {
 }
 
 export default function ClientsPage() {
-  const [clients, setClients] = useState(mockClients);
+  const [clients, setClients] = useState([]);
+  const [stats, setStats] = useState({
+    total: 0,
+    employed: 0,
+    unemployed: 0,
+    other: 0,
+  });
 
   const [search, setSearch] = useState("");
   const [barangay, setBarangay] = useState("");
   const [employmentStatus, setEmploymentStatus] = useState("");
 
   const [page, setPage] = useState(1);
+  const [totalRecords, setTotalRecords] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+
   const [showForm, setShowForm] = useState(false);
-  const [editingClient, setEditingClient] = useState(null);
   const [selectedClient, setSelectedClient] = useState(null);
 
-  const filteredClients = useMemo(() => {
-    return clients.filter((client) => {
-      const fullName = [
-        client.firstName,
-        client.middleName,
-        client.lastName,
-        client.suffix,
-      ]
-        .filter(Boolean)
-        .join(" ");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-      const searchMatch = [
-        fullName,
-        client.clientCode,
-        client.contactNumber,
-      ].some((value) => value.toLowerCase().includes(search.toLowerCase()));
+  const fetchClients = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError("");
 
-      const barangayMatch = !barangay || client.barangay === barangay;
+      const result = await getClients({
+        search,
+        barangay,
+        employmentStatus,
+        page: String(page),
+        limit: String(PAGE_SIZE),
+      });
 
-      const employmentMatch =
-        !employmentStatus || client.employmentStatus === employmentStatus;
+      setClients(result.data || []);
+      setTotalRecords(result.pagination?.totalRecords || 0);
+      setTotalPages(result.pagination?.totalPages || 1);
+    } catch (err) {
+      setError(err.message || "Unable to load clients.");
+      setClients([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [search, barangay, employmentStatus, page]);
 
-      return searchMatch && barangayMatch && employmentMatch;
-    });
-  }, [clients, search, barangay, employmentStatus]);
+  const fetchStats = useCallback(async () => {
+    try {
+      const result = await getClientStats();
+      setStats(result);
+    } catch (err) {
+      console.error("Unable to load client statistics:", err);
+    }
+  }, []);
 
-  const totalPages = Math.max(1, Math.ceil(filteredClients.length / PAGE_SIZE));
+  useEffect(() => {
+    fetchClients();
+  }, [fetchClients]);
 
-  const paginatedClients = filteredClients.slice(
-    (page - 1) * PAGE_SIZE,
-    page * PAGE_SIZE,
-  );
+  useEffect(() => {
+    fetchStats();
+  }, [fetchStats]);
 
-  const stats = [
-    {
-      label: "Total Registered Clients",
-      value: clients.length,
-      icon: Users,
-      color: "bg-blue-50 text-blue-700",
-    },
-    {
-      label: "Employed",
-      value: clients.filter((c) => c.employmentStatus === "Employed").length,
-      icon: UserCheck,
-      color: "bg-emerald-50 text-emerald-700",
-    },
-    {
-      label: "Unemployed",
-      value: clients.filter((c) => c.employmentStatus === "Unemployed").length,
-      icon: UserX,
-      color: "bg-amber-50 text-amber-700",
-    },
-    {
-      label: "Other Employment Status",
-      value: clients.filter((c) =>
-        ["Underemployed", "Not in Labor Force"].includes(c.employmentStatus),
-      ).length,
-      icon: Users,
-      color: "bg-purple-50 text-purple-700",
-    },
-  ];
+  const refreshClients = async () => {
+    await Promise.all([fetchClients(), fetchStats()]);
+  };
 
   const openCreateForm = () => {
-    setEditingClient(null);
     setShowForm(true);
   };
 
-  const handleSaveClient = (formData) => {
-    if (editingClient) {
-      setClients((prev) =>
-        prev.map((client) =>
-          client.id === editingClient.id ? { ...client, ...formData } : client,
-        ),
-      );
-    } else {
-      const year = new Date().getFullYear();
-
-      const newClient = {
-        ...formData,
-        id: crypto.randomUUID(),
-        clientCode: `PESO-${year}-${String(clients.length + 1).padStart(4, "0")}`,
-        municipality: "Vinzons",
-        registeredAt: new Date().toISOString().slice(0, 10),
-      };
-
-      setClients((prev) => [newClient, ...prev]);
-    }
-
+  const handleSaveClient = async () => {
     setShowForm(false);
-    setEditingClient(null);
     setPage(1);
+
+    // Fetch the newly registered record and updated statistics.
+    await Promise.all([
+      getClients({
+        search: "",
+        barangay: "",
+        employmentStatus: "",
+        page: "1",
+        limit: String(PAGE_SIZE),
+      }).then((result) => {
+        setClients(result.data || []);
+        setTotalRecords(result.pagination?.totalRecords || 0);
+        setTotalPages(result.pagination?.totalPages || 1);
+      }),
+      fetchStats(),
+    ]);
+
+    setSearch("");
+    setBarangay("");
+    setEmploymentStatus("");
   };
 
   const handleEdit = (client) => {
-    setEditingClient(client);
-    setShowForm(true);
+    // ClientForm currently supports registration only.
+    // Edit mode will need to be added to ClientForm separately.
+    console.warn("Edit mode is not yet connected.", client);
   };
 
-  const handleDelete = (client) => {
+  const handleDelete = async (client) => {
     const confirmed = window.confirm(
-      `Are you sure you want to remove ${client.firstName} ${client.lastName} from this demonstration list?`,
+      `Are you sure you want to delete ${client.firstName} ${client.lastName}?`,
     );
 
     if (!confirmed) return;
 
-    setClients((prev) => prev.filter((item) => item.id !== client.id));
+    try {
+      await deleteClient(client._id || client.id);
+
+      if (clients.length === 1 && page > 1) {
+        setPage((prev) => prev - 1);
+      } else {
+        await refreshClients();
+      }
+
+      await fetchStats();
+    } catch (err) {
+      window.alert(err.message || "Unable to delete client.");
+    }
   };
 
   const resetFilters = () => {
@@ -240,7 +257,7 @@ export default function ClientsPage() {
       "Employment Status",
     ];
 
-    const rows = filteredClients.map((client) => [
+    const rows = clients.map((client) => [
       client.clientCode,
       client.firstName,
       client.middleName || "",
@@ -248,8 +265,8 @@ export default function ClientsPage() {
       client.birthdate,
       client.sex,
       client.contactNumber,
-      client.barangay,
-      client.education,
+      client.presentAddress?.barangay || "",
+      client.education || "",
       client.employmentStatus,
     ]);
 
@@ -274,6 +291,33 @@ export default function ClientsPage() {
     URL.revokeObjectURL(url);
   };
 
+  const statCards = [
+    {
+      label: "Total Registered Clients",
+      value: stats.total,
+      icon: Users,
+      color: "bg-blue-50 text-blue-700",
+    },
+    {
+      label: "Employed",
+      value: stats.employed,
+      icon: UserCheck,
+      color: "bg-emerald-50 text-emerald-700",
+    },
+    {
+      label: "Unemployed",
+      value: stats.unemployed,
+      icon: UserX,
+      color: "bg-amber-50 text-amber-700",
+    },
+    {
+      label: "Other Employment Status",
+      value: stats.other,
+      icon: Users,
+      color: "bg-purple-50 text-purple-700",
+    },
+  ];
+
   return (
     <div className="space-y-7">
       {/* Page heading */}
@@ -294,14 +338,17 @@ export default function ClientsPage() {
 
         <div className="flex flex-wrap gap-2">
           <button
+            type="button"
             onClick={exportCSV}
-            className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+            disabled={clients.length === 0}
+            className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Download size={15} />
             Export CSV
           </button>
 
           <button
+            type="button"
             onClick={openCreateForm}
             className="flex items-center gap-2 rounded-lg bg-peso-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-peso-900"
           >
@@ -313,7 +360,7 @@ export default function ClientsPage() {
 
       {/* Statistics */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map((item) => (
+        {statCards.map((item) => (
           <StatCard key={item.label} {...item} />
         ))}
       </div>
@@ -331,7 +378,7 @@ export default function ClientsPage() {
           </div>
 
           <span className="w-fit rounded-full bg-peso-50 px-3 py-1 text-[11px] font-semibold text-peso-700">
-            {filteredClients.length} Records
+            {totalRecords} Records
           </span>
         </div>
 
@@ -356,25 +403,45 @@ export default function ClientsPage() {
           />
         </div>
 
-        <ClientTable
-          clients={paginatedClients}
-          onView={setSelectedClient}
-          onEdit={handleEdit}
-          onDelete={handleDelete}
-        />
+        {error && (
+          <div className="m-5 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            <AlertCircle size={17} />
+            {error}
+            <button
+              type="button"
+              onClick={fetchClients}
+              className="ml-auto font-semibold underline"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {loading ? (
+          <div className="flex min-h-48 items-center justify-center gap-2 text-sm text-slate-400">
+            <Loader2 size={18} className="animate-spin" />
+            Loading clients...
+          </div>
+        ) : (
+          <ClientTable
+            clients={clients}
+            onView={setSelectedClient}
+            onEdit={handleEdit}
+            onDelete={handleDelete}
+          />
+        )}
 
         {/* Pagination */}
         <div className="flex flex-col justify-between gap-3 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center">
           <p className="text-xs text-slate-400">
-            Showing{" "}
-            {filteredClients.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1} to{" "}
-            {Math.min(page * PAGE_SIZE, filteredClients.length)} of{" "}
-            {filteredClients.length} records
+            Showing {totalRecords === 0 ? 0 : (page - 1) * PAGE_SIZE + 1} to{" "}
+            {Math.min(page * PAGE_SIZE, totalRecords)} of {totalRecords} records
           </p>
 
           <div className="flex items-center gap-2">
             <button
-              disabled={page === 1}
+              type="button"
+              disabled={page === 1 || loading}
               onClick={() => setPage((prev) => Math.max(1, prev - 1))}
               className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
             >
@@ -386,7 +453,8 @@ export default function ClientsPage() {
             </span>
 
             <button
-              disabled={page >= totalPages}
+              type="button"
+              disabled={page >= totalPages || loading}
               onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
               className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
             >
