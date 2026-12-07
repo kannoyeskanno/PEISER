@@ -1,3 +1,4 @@
+
 import {
   BriefcaseBusiness,
   CalendarDays,
@@ -25,12 +26,12 @@ export default function ProgramCard({
   onAddEvent,
   onEditEvent,
   onDeleteEvent,
+  onDeleteProgram,
 }) {
   const events = program.events || [];
 
   return (
     <div className="transition hover:bg-slate-50/40">
-      {/* Program row */}
       <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
         <div className="flex min-w-0 flex-1 items-center gap-4">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[#dbeafe] bg-[#eff6ff] text-[#294F85]">
@@ -67,9 +68,7 @@ export default function ProgramCard({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-          <span className="rounded border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700">
-            Active
-          </span>
+     
 
           <button
             type="button"
@@ -95,10 +94,19 @@ export default function ProgramCard({
               </>
             )}
           </button>
+
+          <button
+            type="button"
+            onClick={() => onDeleteProgram(program)}
+            title="Delete program"
+            aria-label={`Delete ${program.title}`}
+            className="rounded-lg border border-red-100 p-2 text-red-500 transition hover:bg-red-50 hover:text-red-700"
+          >
+            <Trash2 size={15} />
+          </button>
         </div>
       </div>
 
-      {/* Event list */}
       {expanded && (
         <div className="border-t border-slate-100 bg-slate-50/70 px-5 py-4 sm:pl-20">
           <div className="mb-3 flex items-center justify-between gap-3">
@@ -124,11 +132,9 @@ export default function ProgramCard({
           {events.length === 0 ? (
             <div className="rounded-lg border border-dashed border-slate-200 bg-white px-4 py-7 text-center">
               <CalendarDays size={20} className="mx-auto text-slate-300" />
-
               <p className="mt-2 text-xs font-semibold text-slate-600">
                 No events added yet
               </p>
-
               <p className="mt-1 text-[11px] text-slate-400">
                 Add an event to keep track of this program's activities.
               </p>

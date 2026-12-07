@@ -1,3 +1,4 @@
+
 import { Router } from "express";
 
 import {
@@ -9,13 +10,24 @@ import {
   deleteClient,
 } from "../controllers/clientController.js";
 
+import {
+  createClientActivity,
+  getClientActivities,
+} from "../controllers/clientActivityController.js";
+
 const router = Router();
 
 router.get("/stats", getClientStats);
 router.get("/", getClients);
-router.get("/:id", getClientById);
 
 router.post("/", createClient);
+
+// Client activities
+router.get("/:id/activities", getClientActivities);
+router.post("/:id/activities", createClientActivity);
+
+// Individual client routes
+router.get("/:id", getClientById);
 router.put("/:id", updateClient);
 router.delete("/:id", deleteClient);
 

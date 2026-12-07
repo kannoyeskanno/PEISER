@@ -1,3 +1,4 @@
+
 import {
   Search,
   BriefcaseBusiness,
@@ -22,6 +23,7 @@ export default function ProgramDirectory({
   onAddEvent,
   onEditEvent,
   onDeleteEvent,
+  onDeleteProgram,
 }) {
   return (
     <section className="overflow-hidden border border-slate-200 bg-white">
@@ -60,7 +62,6 @@ export default function ProgramDirectory({
       ) : error ? (
         <div className="px-5 py-12 text-center">
           <p className="text-sm font-medium text-red-600">{error}</p>
-
           <button
             type="button"
             onClick={onRetry}
@@ -102,6 +103,7 @@ export default function ProgramDirectory({
               onAddEvent={onAddEvent}
               onEditEvent={onEditEvent}
               onDeleteEvent={onDeleteEvent}
+              onDeleteProgram={onDeleteProgram}
             />
           ))}
         </div>

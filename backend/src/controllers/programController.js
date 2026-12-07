@@ -211,3 +211,29 @@ export const deleteProgramEvent = async (req, res) => {
     });
   }
 };
+
+
+export const deleteProgram = async (req, res) => {
+  try {
+    const program = await Program.findByIdAndDelete(req.params.programId);
+
+    if (!program) {
+      return res.status(404).json({
+        success: false,
+        message: "Program not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Program deleted successfully.",
+    });
+  } catch (error) {
+    console.error("Delete program error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to delete program.",
+    });
+  }
+};

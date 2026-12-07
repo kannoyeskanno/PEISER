@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Eye, Pencil, Trash2 } from "lucide-react";
+import { Eye, Pencil, Trash2, ClipboardList } from "lucide-react";
 import EmptyState from "../../../components/common/EmptyState";
 import ConfirmModal from "../../../components/common/ConfirmModal";
+import ClientActionsDrawer from "../components/ClientActionsDrawer";
 
 function StatusBadge({ status }) {
   const styles = {
@@ -118,6 +119,11 @@ export default function ClientTable({ clients = [], onEdit, onDelete }) {
   const [selectedClient, setSelectedClient] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const [selectedActionClient, setSelectedActionClient] = useState(null);
+  const [savingActions, setSavingActions] = useState(false);
+  const [successModalOpen, setSuccessModalOpen] = useState(false);
+
   const openClient = (client) => {
     const clientId = client._id || client.id;
 
@@ -152,6 +158,59 @@ export default function ClientTable({ clients = [], onEdit, onDelete }) {
       window.alert(error.message || "Unable to delete client.");
     } finally {
       setDeleting(false);
+    }
+  };
+  const openActionsDrawer = (client) => {
+    setSelectedActionClient(client);
+    setActionsOpen(true);
+  };
+
+  const closeActionsDrawer = () => {
+    if (savingActions) return;
+
+    setActionsOpen(false);
+    setSelectedActionClient(null);
+  };
+
+  const handleSaveActions = async (activityData) => {
+    const apiBaseUrl = import.meta.env.VITE_API_URL;
+
+    if (!apiBaseUrl) {
+      throw new Error("VITE_API_URL is not configured.");
+    }
+
+    if (!selectedActionClient?._id) {
+      throw new Error("Client record not found.");
+    }
+
+    setSavingActions(true);
+
+    try {
+      const response = await fetch(
+        `${apiBaseUrl}/clients/${selectedActionClient._id}/activities`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(activityData),
+        },
+      );
+
+      const result = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to save client activity.");
+      }
+
+      setActionsOpen(false);
+      setSelectedActionClient(null);
+      setSuccessModalOpen(true);
+
+      return result.data;
+    } finally {
+      setSavingActions(false);
     }
   };
 
@@ -285,6 +344,20 @@ export default function ClientTable({ clients = [], onEdit, onDelete }) {
                   {/* ACTIONS */}
                   <td className="px-5 py-4 align-top">
                     <div className="flex items-center justify-end gap-1">
+                      {/* Add Transaction */}
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          openActionsDrawer(client);
+                        }}
+                        title="Add transaction"
+                        className="rounded-md p-2 text-slate-400 transition hover:bg-emerald-50 hover:text-emerald-700"
+                      >
+                        <ClipboardList size={16} />
+                      </button>
+
+                      {/* View */}
                       <button
                         type="button"
                         onClick={(event) => {
@@ -297,6 +370,7 @@ export default function ClientTable({ clients = [], onEdit, onDelete }) {
                         <Eye size={16} />
                       </button>
 
+                      {/* Edit */}
                       <button
                         type="button"
                         onClick={(event) => {
@@ -309,6 +383,7 @@ export default function ClientTable({ clients = [], onEdit, onDelete }) {
                         <Pencil size={15} />
                       </button>
 
+                      {/* Delete */}
                       <button
                         type="button"
                         onClick={(event) => {
@@ -348,6 +423,26 @@ export default function ClientTable({ clients = [], onEdit, onDelete }) {
         onClose={closeDeleteModal}
         loading={deleting}
         variant="danger"
+      />
+      {/* Client Actions Drawer */}
+      <ClientActionsDrawer
+        open={actionsOpen}
+        onClose={closeActionsDrawer}
+        client={selectedActionClient}
+        onSave={handleSaveActions}
+        saving={savingActions}
+      />
+
+      {/* Success Confirmation */}
+      <ConfirmModal
+        open={successModalOpen}
+        title="Transaction Saved"
+        message="The client transaction has been successfully recorded."
+        confirmText="Done"
+        variant="success"
+        showCancel={false}
+        onConfirm={() => setSuccessModalOpen(false)}
+        onClose={() => setSuccessModalOpen(false)}
       />
     </>
   );

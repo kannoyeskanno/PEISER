@@ -23,6 +23,7 @@ import {
 import { ProfileHeader } from "../components/profile/ProfileHeader";
 import { getClientById } from "../api/clientApi";
 import { formatDate } from "../components/profile/profileUtils";
+import ConfirmModal from "../../../components/common/ConfirmModal";
 
 export default function ClientDetailsPage() {
   const { id } = useParams();
@@ -33,9 +34,10 @@ export default function ClientDetailsPage() {
   const [error, setError] = useState("");
   const [actionsOpen, setActionsOpen] = useState(false);
   const [savingActions, setSavingActions] = useState(false);
+  const [successModalOpen, setSuccessModalOpen] = useState(false);
 
   const handleSaveActions = useCallback(
-    async (payload) => {
+    async (activityData) => {
       const apiBaseUrl = import.meta.env.VITE_API_URL;
 
       if (!apiBaseUrl) {
@@ -47,24 +49,23 @@ export default function ClientDetailsPage() {
       try {
         const response = await fetch(`${apiBaseUrl}/clients/${id}/activities`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           credentials: "include",
-          body: JSON.stringify({
-            event: payload.event,
-            services: payload.services,
-          }),
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(activityData),
         });
 
         const result = await response.json().catch(() => ({}));
 
         if (!response.ok) {
-          throw new Error(
-            result.message || "Unable to save this client activity.",
-          );
+          throw new Error(result.message || "Unable to save client activity.");
         }
 
         setActionsOpen(false);
-        window.alert("Client activity saved successfully.");
+        setSuccessModalOpen(true);
+
+        return result.data;
       } finally {
         setSavingActions(false);
       }
@@ -147,9 +148,7 @@ export default function ClientDetailsPage() {
           </button>
         </div>
       </div>
-
       <ProfileHeader client={client} />
-
       <main className="overflow-hidden border border-slate-200 bg-white">
         <EmploymentSection client={client} />
         <EducationSection client={client} />
@@ -158,7 +157,6 @@ export default function ClientDetailsPage() {
         <WorkExperienceSection client={client} />
         <SkillsSection client={client} />
       </main>
-
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 text-xs text-slate-400">
         <span className="inline-flex items-center gap-2">
           <FileText size={14} />
@@ -169,13 +167,22 @@ export default function ClientDetailsPage() {
           Updated: {formatDate(client.updatedAt)}
         </span>
       </footer>
-
       <ClientActionsDrawer
         open={actionsOpen}
         onClose={() => setActionsOpen(false)}
         client={client}
         onSave={handleSaveActions}
         saving={savingActions}
+      />
+      <ConfirmModal
+        open={successModalOpen}
+        title="Transaction Saved"
+        message="The client transaction has been successfully recorded."
+        confirmText="Done"
+        variant="success"
+        showCancel={false}
+        onConfirm={() => setSuccessModalOpen(false)}
+        onClose={() => setSuccessModalOpen(false)}
       />
     </div>
   );

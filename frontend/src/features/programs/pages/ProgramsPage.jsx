@@ -6,15 +6,18 @@ import ConfirmModal from "../../../components/common/ConfirmModal";
 import ProgramModal from "../components/ProgramModal";
 import EventModal from "../components/EventModal";
 import ProgramDirectory from "../components/ProgramDirectory";
+import TransactionDirectory from "../components/TransactionDirectory";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
 export default function ProgramsPage() {
   const [programs, setPrograms] = useState([]);
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [eventSaving, setEventSaving] = useState(false);
   const [deletingEvent, setDeletingEvent] = useState(false);
+  const [deletingProgram, setDeletingProgram] = useState(false);
 
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
@@ -27,8 +30,13 @@ export default function ProgramsPage() {
 
   const [expandedProgramId, setExpandedProgramId] = useState(null);
 
-  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  // Event deletion
+  const [deleteEventModalOpen, setDeleteEventModalOpen] = useState(false);
   const [eventToDelete, setEventToDelete] = useState(null);
+
+  // Program deletion
+  const [deleteProgramModalOpen, setDeleteProgramModalOpen] = useState(false);
+  const [programToDelete, setProgramToDelete] = useState(null);
 
   // Fetch programs
   const fetchPrograms = useCallback(async () => {
@@ -136,10 +144,10 @@ export default function ProgramsPage() {
     }
   };
 
-  // Open delete confirmation
+  // Open event deletion confirmation
   const handleDeleteEvent = (program, event) => {
     setEventToDelete({ program, event });
-    setDeleteModalOpen(true);
+    setDeleteEventModalOpen(true);
   };
 
   // Confirm event deletion
@@ -167,12 +175,54 @@ export default function ProgramsPage() {
 
       await fetchPrograms();
 
-      setDeleteModalOpen(false);
+      setDeleteEventModalOpen(false);
       setEventToDelete(null);
     } catch (err) {
       window.alert(err.message || "Unable to delete event.");
     } finally {
       setDeletingEvent(false);
+    }
+  };
+
+  // Open program deletion confirmation
+  const handleDeleteProgram = (program) => {
+    setProgramToDelete(program);
+    setDeleteProgramModalOpen(true);
+  };
+
+  // Confirm program deletion
+  const confirmDeleteProgram = async () => {
+    if (!programToDelete?._id) return;
+
+    try {
+      setDeletingProgram(true);
+
+      const response = await fetch(
+        `${API_URL}/programs/${programToDelete._id}`,
+        {
+          method: "DELETE",
+          credentials: "include",
+        },
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to delete program.");
+      }
+
+      setDeleteProgramModalOpen(false);
+      setProgramToDelete(null);
+
+      if (expandedProgramId === programToDelete._id) {
+        setExpandedProgramId(null);
+      }
+
+      await fetchPrograms();
+    } catch (err) {
+      window.alert(err.message || "Unable to delete program.");
+    } finally {
+      setDeletingProgram(false);
     }
   };
 
@@ -240,7 +290,11 @@ export default function ProgramsPage() {
         onAddEvent={openAddEvent}
         onEditEvent={openEditEvent}
         onDeleteEvent={handleDeleteEvent}
+        onDeleteProgram={handleDeleteProgram}
       />
+
+      {/* Transaction management - independent of programs */}
+      <TransactionDirectory />
 
       {/* Add program */}
       <ProgramModal
@@ -266,19 +320,37 @@ export default function ProgramsPage() {
 
       {/* Delete event confirmation */}
       <ConfirmModal
-        open={deleteModalOpen}
+        open={deleteEventModalOpen}
         title="Delete Event"
         message="Are you sure you want to delete this event? This action cannot be undone."
         itemName={eventToDelete?.event?.eventName}
         confirmText="Delete Event"
         onClose={() => {
           if (!deletingEvent) {
-            setDeleteModalOpen(false);
+            setDeleteEventModalOpen(false);
             setEventToDelete(null);
           }
         }}
         onConfirm={confirmDeleteEvent}
         loading={deletingEvent}
+        variant="danger"
+      />
+
+      {/* Delete program confirmation */}
+      <ConfirmModal
+        open={deleteProgramModalOpen}
+        title="Delete Program"
+        message="Are you sure you want to delete this program? All events registered under this program will also be deleted. This action cannot be undone."
+        itemName={programToDelete?.title}
+        confirmText="Delete Program"
+        onClose={() => {
+          if (!deletingProgram) {
+            setDeleteProgramModalOpen(false);
+            setProgramToDelete(null);
+          }
+        }}
+        onConfirm={confirmDeleteProgram}
+        loading={deletingProgram}
         variant="danger"
       />
     </div>

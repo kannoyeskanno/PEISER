@@ -6,6 +6,9 @@ import connectDB from "./config/db.js";
 import clientRoutes from "./routes/clientRoutes.js";
 import programRoutes from "./routes/programRoutes.js";
 import jobVacancyRoutes from "./routes/jobVacancyRoutes.js";
+import transactionRoutes from "./routes/transactionRoutes.js";
+import userTransactionRoutes from "./routes/userTransactionRoutes.js";
+
 
 dotenv.config();
 
@@ -30,6 +33,8 @@ app.get("/api/v1/health", (req, res) => {
 app.use("/api/v1/clients", clientRoutes);
 app.use("/api/v1/programs", programRoutes);
 app.use("/api/v1/job-vacancies", jobVacancyRoutes);
+app.use("/api/v1/transactions", transactionRoutes);
+app.use("/api/v1/transactions", userTransactionRoutes);
 
 const PORT = process.env.PORT || 5000;
 

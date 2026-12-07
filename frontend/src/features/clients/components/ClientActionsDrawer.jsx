@@ -36,7 +36,9 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
   const [loadingPrograms, setLoadingPrograms] = useState(false);
 
   const [form, setForm] = useState(createInitialForm);
+
   const [customTransactions, setCustomTransactions] = useState([]);
+  const [loadingTransactions, setLoadingTransactions] = useState(false);
 
   const [showNewTransactionForm, setShowNewTransactionForm] = useState(false);
   const [newTransactionName, setNewTransactionName] = useState("");
@@ -49,6 +51,10 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
   const [error, setError] = useState("");
 
   const isPlacement = form.transaction === PLACEMENT_TRANSACTION;
+
+  // --------------------------------------------------
+  // FORM HELPERS
+  // --------------------------------------------------
 
   const updateForm = (field, value) => {
     setForm((previous) => ({
@@ -76,10 +82,13 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
     }));
   };
 
+  // --------------------------------------------------
+  // FETCH PROGRAMS
+  // --------------------------------------------------
+
   const fetchPrograms = useCallback(async () => {
     try {
       setLoadingPrograms(true);
-      setError("");
 
       const response = await fetch(`${API_URL}/programs`, {
         credentials: "include",
@@ -96,6 +105,7 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
         : result.programs || result.data || [];
 
       setPrograms(updatedPrograms);
+
       return updatedPrograms;
     } catch (err) {
       setError(err.message || "Unable to load PESO programs.");
@@ -105,19 +115,87 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
     }
   }, []);
 
+  // --------------------------------------------------
+  // FETCH CUSTOM TRANSACTIONS FROM MONGODB
+  // --------------------------------------------------
+
+  const fetchTransactions = useCallback(async () => {
+    try {
+      setLoadingTransactions(true);
+
+      const response = await fetch(`${API_URL}/transactions`, {
+        method: "GET",
+        credentials: "include",
+        headers: {
+          Accept: "application/json",
+        },
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || "Unable to load custom transactions.",
+        );
+      }
+
+      // Supports:
+      // { success: true, transactions: [...] }
+      // { transactions: [...] }
+      // { data: [...] }
+      // [...]
+
+      const transactionList = Array.isArray(result)
+        ? result
+        : result.transactions || result.data || [];
+
+      const normalizedTransactions = transactionList
+        .map((transaction) =>
+          typeof transaction === "string"
+            ? transaction.trim()
+            : transaction?.name?.trim(),
+        )
+        .filter(Boolean);
+
+      setCustomTransactions(normalizedTransactions);
+
+      return normalizedTransactions;
+    } catch (err) {
+      console.error("Fetch transactions error:", err);
+
+      setError(err.message || "Unable to load custom transactions.");
+
+      return [];
+    } finally {
+      setLoadingTransactions(false);
+    }
+  }, []);
+
+  // --------------------------------------------------
+  // INITIALIZE DRAWER
+  // --------------------------------------------------
+
   useEffect(() => {
     if (!open) return;
 
     setForm(createInitialForm());
     setCustomTransactions([]);
+
     setShowNewTransactionForm(false);
     setNewTransactionName("");
+
     setShowNewEventForm(false);
     setNewEvent({ ...INITIAL_NEW_EVENT });
+
     setError("");
 
     fetchPrograms();
-  }, [open, client?._id, fetchPrograms]);
+    fetchTransactions();
+  }, [open, client?._id, fetchPrograms, fetchTransactions]);
+
+  // --------------------------------------------------
+  // ESCAPE KEY AND BODY SCROLL
+  // --------------------------------------------------
 
   useEffect(() => {
     if (!open) return;
@@ -135,6 +213,7 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
     };
 
     const previousOverflow = document.body.style.overflow;
+
     document.body.style.overflow = "hidden";
 
     document.addEventListener("keydown", handleEscape);
@@ -151,6 +230,10 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
     showNewEventForm,
     showNewTransactionForm,
   ]);
+
+  // --------------------------------------------------
+  // SELECTED PROGRAM AND EVENT
+  // --------------------------------------------------
 
   const selectedProgram = programs.find(
     (program) => program._id === form.programId,
@@ -178,13 +261,26 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
       : "Not available",
   }));
 
-  const transactionOptions = [
-    ...DEFAULT_TRANSACTIONS,
-    ...customTransactions,
-  ].map((transaction) => ({
-    value: transaction,
-    label: transaction,
-  }));
+  // --------------------------------------------------
+  // TRANSACTION DROPDOWN OPTIONS
+  // DEFAULT + CUSTOM FROM MONGODB
+  // --------------------------------------------------
+
+  const transactionOptions = [...DEFAULT_TRANSACTIONS, ...customTransactions]
+    .filter(
+      (transaction, index, array) =>
+        array.findIndex(
+          (item) => item.toLowerCase() === transaction.toLowerCase(),
+        ) === index,
+    )
+    .map((transaction) => ({
+      value: transaction,
+      label: transaction,
+    }));
+
+  // --------------------------------------------------
+  // ADD PROGRAM EVENT
+  // --------------------------------------------------
 
   const handleAddEvent = async () => {
     if (!selectedProgram?._id) {
@@ -270,7 +366,11 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
     }
   };
 
-  const handleAddTransaction = () => {
+  // --------------------------------------------------
+  // ADD CUSTOM TRANSACTION TO MONGODB
+  // --------------------------------------------------
+
+  const handleAddTransaction = async () => {
     const transactionName = newTransactionName.trim();
 
     if (!transactionName) {
@@ -293,13 +393,69 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
       return;
     }
 
-    setCustomTransactions((previous) => [...previous, transactionName]);
-    updateForm("transaction", transactionName);
+    try {
+      setSaving(true);
+      setError("");
 
-    setNewTransactionName("");
-    setShowNewTransactionForm(false);
-    setError("");
+      const response = await fetch(`${API_URL}/transactions`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: transactionName,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || "Unable to save the new transaction.",
+        );
+      }
+
+      // Support common controller response formats.
+      const savedTransaction =
+        result.transaction || result.data?.transaction || result.data;
+
+      const savedName =
+        typeof savedTransaction === "string"
+          ? savedTransaction
+          : savedTransaction?.name || transactionName;
+
+      // Refresh the list from MongoDB.
+      const refreshedTransactions = await fetchTransactions();
+
+      // Keep the new transaction visible even if refreshing fails.
+      setCustomTransactions((previous) => {
+        const combined = [...refreshedTransactions, ...previous, savedName];
+
+        return combined.filter(
+          (transaction, index, array) =>
+            array.findIndex(
+              (item) => item.toLowerCase() === transaction.toLowerCase(),
+            ) === index,
+        );
+      });
+
+      // Automatically select the newly added transaction.
+      updateForm("transaction", savedName);
+
+      setNewTransactionName("");
+      setShowNewTransactionForm(false);
+      setError("");
+    } catch (err) {
+      setError(err.message || "Unable to add transaction.");
+    } finally {
+      setSaving(false);
+    }
   };
+
+  // --------------------------------------------------
+  // SUBMIT CLIENT ACTION
+  // --------------------------------------------------
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -392,6 +548,10 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
 
   if (!open) return null;
 
+  // --------------------------------------------------
+  // RENDER
+  // --------------------------------------------------
+
   return (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-slate-950/55 p-3 backdrop-blur-[3px] sm:p-5"
@@ -407,7 +567,6 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
         aria-labelledby="client-actions-title"
         className="relative flex h-[calc(100dvh-24px)] max-h-[900px] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/70 bg-white shadow-[0_24px_80px_-20px_rgba(15,23,42,0.4)] sm:h-[calc(100dvh-40px)]"
       >
-        {/* Fixed header */}
         <div className="z-10 shrink-0">
           <ClientActionHeader
             client={client}
@@ -420,7 +579,6 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
           onSubmit={handleSubmit}
           className="flex min-h-0 flex-1 flex-col overflow-hidden"
         >
-          {/* Scrollable content */}
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-white px-5 py-6 sm:px-8 sm:py-7">
             <div className="mx-auto max-w-3xl space-y-7">
               <ProgramEventSection
@@ -448,7 +606,7 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
                 form={form}
                 updateForm={updateForm}
                 transactionOptions={transactionOptions}
-                saving={saving}
+                saving={saving || loadingTransactions}
                 showNewTransactionForm={showNewTransactionForm}
                 setShowNewTransactionForm={setShowNewTransactionForm}
                 newTransactionName={newTransactionName}
@@ -458,6 +616,18 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
                 setError={setError}
               />
 
+              {isPlacement && (
+                <>
+                  <div className="border-t border-slate-100" />
+
+                  <PlacementDetails
+                    form={form}
+                    updateForm={updateForm}
+                    saving={saving}
+                  />
+                </>
+              )}
+
               <div className="border-t border-slate-100" />
 
               <section className="space-y-4">
@@ -465,6 +635,7 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
                   <h3 className="text-sm font-bold text-slate-800">
                     Transaction Information
                   </h3>
+
                   <p className="mt-1 text-xs text-slate-500">
                     Add any additional remarks about this transaction.
                   </p>
@@ -489,28 +660,17 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
                     className="block w-full resize-none rounded-lg border border-slate-300 bg-white px-4 py-3 text-left text-sm text-slate-800 outline-none transition placeholder:text-left placeholder:text-slate-400 focus:border-peso-500 focus:ring-2 focus:ring-peso-100 disabled:bg-slate-100"
                   />
 
-                  <div className="flex items-center justify-start gap-1.5 pt-2">
-                    <span className="text-[12px] text-slate-400">
+                  <div className="flex items-center justify-end gap-1.5 pt-2">
+                    <span className="text-xs text-slate-400">
                       Transaction Date:
                     </span>
-                    <span className="rounded-md bg-slate-100 px-2 py-1 text-[14px] font-medium text-slate-500">
+
+                    <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-500">
                       {form.transactionDate}
                     </span>
                   </div>
                 </div>
               </section>
-
-              {isPlacement && (
-                <>
-                  <div className="border-t border-slate-100" />
-
-                  <PlacementDetails
-                    form={form}
-                    updateForm={updateForm}
-                    saving={saving}
-                  />
-                </>
-              )}
 
               {error && (
                 <div
@@ -546,6 +706,7 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
                   saving ||
                   savingEvent ||
                   loadingPrograms ||
+                  loadingTransactions ||
                   programs.length === 0
                 }
                 className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#294F85] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#203E6B] disabled:cursor-not-allowed disabled:opacity-60"
