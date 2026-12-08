@@ -15,21 +15,44 @@ import {
 
 const API_URL = import.meta.env.VITE_API_URL;
 
-const getCurrentDate = () => {
-  const today = new Date();
+const getCurrentDateTime = () => {
+  const now = new Date();
 
-  const year = today.getFullYear();
-  const month = String(today.getMonth() + 1).padStart(2, "0");
-  const day = String(today.getDate()).padStart(2, "0");
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  const hours = String(now.getHours()).padStart(2, "0");
+  const minutes = String(now.getMinutes()).padStart(2, "0");
+  const seconds = String(now.getSeconds()).padStart(2, "0");
 
-  return `${year}-${month}-${day}`;
+  return `${year}-${month}-${day}T${hours}:${minutes}:${seconds}`;
 };
 
 const createInitialForm = () => ({
   ...INITIAL_FORM,
-  transactionDate: getCurrentDate(),
+
+  // Multi-select transactions must always start as an array.
+  transaction: "",
+  transactions: [],
+
+  transactionDate: getCurrentDateTime(),
   remarks: "",
+
+  peisRegistrationStatus: "",
+  employerName: "",
+  employerAddress: "",
+  position: "",
+  employmentType: "",
+  employmentDate: "",
 });
+
+const getErrorMessage = (error, fallback) => {
+  if (typeof error === "string" && error.trim()) {
+    return error;
+  }
+
+  return error?.message || fallback;
+};
 
 export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
   const [programs, setPrograms] = useState([]);
@@ -50,7 +73,13 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  const isPlacement = form.transaction === PLACEMENT_TRANSACTION;
+  const selectedTransactions = Array.isArray(form.transactions)
+    ? form.transactions
+    : form.transaction
+      ? [form.transaction]
+      : [];
+
+  const isPlacement = selectedTransactions.includes(PLACEMENT_TRANSACTION);
 
   // --------------------------------------------------
   // FORM HELPERS
@@ -108,7 +137,7 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
 
       return updatedPrograms;
     } catch (err) {
-      setError(err.message || "Unable to load PESO programs.");
+      setError(getErrorMessage(err, "Unable to load PESO programs."));
       return [];
     } finally {
       setLoadingPrograms(false);
@@ -116,7 +145,7 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
   }, []);
 
   // --------------------------------------------------
-  // FETCH CUSTOM TRANSACTIONS FROM MONGODB
+  // FETCH CUSTOM TRANSACTIONS
   // --------------------------------------------------
 
   const fetchTransactions = useCallback(async () => {
@@ -139,12 +168,6 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
         );
       }
 
-      // Supports:
-      // { success: true, transactions: [...] }
-      // { transactions: [...] }
-      // { data: [...] }
-      // [...]
-
       const transactionList = Array.isArray(result)
         ? result
         : result.transactions || result.data || [];
@@ -163,7 +186,7 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
     } catch (err) {
       console.error("Fetch transactions error:", err);
 
-      setError(err.message || "Unable to load custom transactions.");
+      setError(getErrorMessage(err, "Unable to load custom transactions."));
 
       return [];
     } finally {
@@ -249,22 +272,21 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
     description: program.title,
   }));
 
+  // const eventOptions = (selectedProgram?.events || []).map((event) => ({
+  //   value: event._id,
+  //   label: event.eventName,
+  //   description: event.eventDate
+  //     ? new Date(event.eventDate).toLocaleDateString("en-PH", {
+  //         month: "long",
+  //         day: "numeric",
+  //         year: "numeric",
+  //       })
+  //     : "Not available",
+  // }));
   const eventOptions = (selectedProgram?.events || []).map((event) => ({
     value: event._id,
     label: event.eventName,
-    description: event.eventDate
-      ? new Date(event.eventDate).toLocaleDateString("en-PH", {
-          month: "long",
-          day: "numeric",
-          year: "numeric",
-        })
-      : "Not available",
   }));
-
-  // --------------------------------------------------
-  // TRANSACTION DROPDOWN OPTIONS
-  // DEFAULT + CUSTOM FROM MONGODB
-  // --------------------------------------------------
 
   const transactionOptions = [...DEFAULT_TRANSACTIONS, ...customTransactions]
     .filter(
@@ -284,20 +306,14 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
 
   const handleAddEvent = async () => {
     if (!selectedProgram?._id) {
-      setError("Please select a PESO program first.");
+      setError("Select a PESO program before adding an event.");
       return;
     }
 
-    const eventName = newEvent.eventName.trim();
-    const eventDate = newEvent.eventDate;
+    const eventName = newEvent.eventName?.trim();
 
     if (!eventName) {
-      setError("Please enter the event name.");
-      return;
-    }
-
-    if (!eventDate) {
-      setError("Please select the event date.");
+      setError("Enter the event name.");
       return;
     }
 
@@ -315,8 +331,6 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
           },
           body: JSON.stringify({
             eventName,
-            eventDate,
-            remarks: newEvent.remarks.trim(),
           }),
         },
       );
@@ -324,7 +338,7 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(result.message || "Unable to add program event.");
+        throw new Error(result.message || "Unable to save the program event.");
       }
 
       const updatedPrograms = await fetchPrograms();
@@ -333,48 +347,36 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
         (program) => program._id === selectedProgram._id,
       );
 
-      const returnedEvent =
-        result.event ||
-        result.data?.event ||
-        (result._id && result.eventName ? result : null);
-
-      const createdEvent =
-        refreshedProgram?.events?.find(
-          (event) => event._id === returnedEvent?._id,
-        ) ||
-        refreshedProgram?.events?.find(
-          (event) =>
-            event.eventName?.toLowerCase() === eventName.toLowerCase() &&
-            new Date(event.eventDate).toDateString() ===
-              new Date(eventDate).toDateString(),
-        );
+      const createdEvent = refreshedProgram?.events?.find(
+        (event) => event.eventName?.toLowerCase() === eventName.toLowerCase(),
+      );
 
       if (createdEvent) {
         updateForm("eventId", createdEvent._id);
       } else {
         setError(
-          "Event was saved, but could not be selected automatically. Please select it from the dropdown.",
+          "The event was saved, but could not be selected automatically. Please select it from the event list.",
         );
       }
 
       setNewEvent({ ...INITIAL_NEW_EVENT });
       setShowNewEventForm(false);
     } catch (err) {
-      setError(err.message || "Unable to add program event.");
+      setError(getErrorMessage(err, "Unable to save the program event."));
     } finally {
       setSavingEvent(false);
     }
   };
 
   // --------------------------------------------------
-  // ADD CUSTOM TRANSACTION TO MONGODB
+  // ADD CUSTOM TRANSACTION
   // --------------------------------------------------
 
   const handleAddTransaction = async () => {
     const transactionName = newTransactionName.trim();
 
     if (!transactionName) {
-      setError("Please enter the transaction name.");
+      setError("Enter a name for the new transaction.");
       return;
     }
 
@@ -389,7 +391,9 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
     );
 
     if (alreadyExists) {
-      setError("This transaction already exists.");
+      setError(
+        `"${transactionName}" already exists. Select it from the transaction list instead.`,
+      );
       return;
     }
 
@@ -416,7 +420,6 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
         );
       }
 
-      // Support common controller response formats.
       const savedTransaction =
         result.transaction || result.data?.transaction || result.data;
 
@@ -425,10 +428,8 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
           ? savedTransaction
           : savedTransaction?.name || transactionName;
 
-      // Refresh the list from MongoDB.
       const refreshedTransactions = await fetchTransactions();
 
-      // Keep the new transaction visible even if refreshing fails.
       setCustomTransactions((previous) => {
         const combined = [...refreshedTransactions, ...previous, savedName];
 
@@ -440,75 +441,99 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
         );
       });
 
-      // Automatically select the newly added transaction.
-      updateForm("transaction", savedName);
+      // IMPORTANT: add the new transaction to the array.
+      setForm((previous) => {
+        const current = Array.isArray(previous.transactions)
+          ? previous.transactions
+          : previous.transaction
+            ? [previous.transaction]
+            : [];
+
+        return {
+          ...previous,
+          transaction: "",
+          transactions: current.includes(savedName)
+            ? current
+            : [...current, savedName],
+        };
+      });
 
       setNewTransactionName("");
       setShowNewTransactionForm(false);
       setError("");
     } catch (err) {
-      setError(err.message || "Unable to add transaction.");
+      setError(getErrorMessage(err, "Unable to add the new transaction."));
     } finally {
       setSaving(false);
     }
   };
 
   // --------------------------------------------------
-  // SUBMIT CLIENT ACTION
+  // VALIDATE AND REGISTER
   // --------------------------------------------------
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError("");
 
+    if (!client?._id) {
+      setError(
+        "The client record could not be identified. Close and reopen this form.",
+      );
+      return;
+    }
+
     if (!form.programId) {
-      setError("Please select a PESO program.");
+      setError("Select a PESO program.");
       return;
     }
 
     if (!form.eventId) {
-      setError("Please select a program event.");
+      setError("Select a program event.");
       return;
     }
 
-    if (!form.transaction) {
-      setError("Please select a transaction.");
+    // Validate the ARRAY, not form.transaction.
+    if (selectedTransactions.length === 0) {
+      setError("Select at least one transaction before registering.");
       return;
     }
 
     if (!form.transactionDate) {
-      setError("Transaction date is required.");
+      setError("Select the transaction date.");
       return;
     }
 
+    // Placement validation applies even when other transactions
+    // are selected alongside Placement Referral/Order.
     if (isPlacement) {
       if (!form.peisRegistrationStatus) {
-        setError("Please select the PEIS registration status.");
+        setError("Placement Details: Select the PEIS registration status.");
         return;
       }
 
-      if (!form.employerName.trim()) {
-        setError("Please enter the employer name.");
+      if (!form.employerName?.trim()) {
+        setError("Placement Details: Enter the employer name.");
         return;
       }
 
-      if (!form.employerAddress.trim()) {
-        setError("Please enter the employer address.");
+      if (!form.employerAddress?.trim()) {
+        setError("Placement Details: Enter the employer address.");
         return;
       }
 
-      if (!form.position.trim()) {
-        setError("Please enter the position.");
+      if (!form.position?.trim()) {
+        setError("Placement Details: Enter the job position.");
         return;
       }
 
       if (!form.employmentType) {
-        setError("Please select the type of employment.");
+        setError("Placement Details: Select the employment type.");
         return;
       }
 
       if (!form.employmentDate) {
-        setError("Please select the date of employment.");
+        setError("Placement Details: Select the employment date.");
         return;
       }
     }
@@ -516,15 +541,16 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
     try {
       setSaving(true);
 
-      await onSave({
+      const payload = {
         clientId: client._id,
         programId: form.programId,
         programTitle: selectedProgram?.title,
         shortTitle: selectedProgram?.shortTitle,
         eventId: form.eventId,
         eventName: selectedEvent?.eventName,
-        eventDate: selectedEvent?.eventDate,
-        transaction: form.transaction,
+
+        transactions: selectedTransactions,
+
         transactionDate: form.transactionDate,
         remarks: form.remarks.trim(),
 
@@ -536,11 +562,20 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
           employmentType: form.employmentType,
           employmentDate: form.employmentDate,
         }),
-      });
+      };
+
+      await onSave(payload);
 
       onClose();
     } catch (err) {
-      setError(err.message || "Unable to register client to program.");
+      console.error("Client activity registration error:", err);
+
+      setError(
+        getErrorMessage(
+          err,
+          "Registration failed. Please check the information and try again.",
+        ),
+      );
     } finally {
       setSaving(false);
     }
@@ -616,6 +651,7 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
                 setError={setError}
               />
 
+              {/* Render PlacementDetails only once. */}
               {isPlacement && (
                 <>
                   <div className="border-t border-slate-100" />
@@ -675,9 +711,11 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
               {error && (
                 <div
                   role="alert"
+                  aria-live="polite"
                   className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs leading-5 text-red-700"
                 >
-                  {error}
+                  <p className="font-semibold">Unable to continue</p>
+                  <p className="mt-1">{error}</p>
                 </div>
               )}
             </div>
@@ -686,7 +724,7 @@ export default function ClientActionsDrawer({ open, onClose, client, onSave }) {
           {/* Fixed footer */}
           <div className="z-10 flex shrink-0 flex-col-reverse gap-3 border-t border-slate-200 bg-slate-50 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-7">
             <p className="text-[10px] text-slate-400">
-              Review the selected program, event, and transaction before
+              Review the selected program, event, and transactions before
               registering.
             </p>
 

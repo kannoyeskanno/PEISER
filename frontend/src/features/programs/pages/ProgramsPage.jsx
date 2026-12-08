@@ -1,12 +1,21 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus, BriefcaseBusiness } from "lucide-react";
+import {
+  Plus,
+  BriefcaseBusiness,
+  FileSpreadsheet,
+  LoaderCircle,
+} from "lucide-react";
 
 import ConfirmModal from "../../../components/common/ConfirmModal";
 
 import ProgramModal from "../components/ProgramModal";
 import EventModal from "../components/EventModal";
 import ProgramDirectory from "../components/ProgramDirectory";
-import TransactionDirectory from "../components/TransactionDirectory";
+import TransactionDirectory from "../components/transactions/TransactionDirectory";
+
+import ExportExcelModal from "../../../components/common/export/ExportExcelModal";
+import { programExportColumns } from "../../../components/common/export/programExportColumns";
+import ExportExcelPage from "../../../components/common/export/ExportExcelPage";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -38,6 +47,13 @@ export default function ProgramsPage() {
   const [deleteProgramModalOpen, setDeleteProgramModalOpen] = useState(false);
   const [programToDelete, setProgramToDelete] = useState(null);
 
+  // Excel export
+  const [showExportModal, setShowExportModal] = useState(false);
+  const [exportActivities, setExportActivities] = useState([]);
+  const [exportLoading, setExportLoading] = useState(false);
+  const [exportError, setExportError] = useState("");
+  const [showExportPage, setShowExportPage] = useState(false);
+
   // Fetch programs
   const fetchPrograms = useCallback(async () => {
     try {
@@ -67,6 +83,31 @@ export default function ProgramsPage() {
   useEffect(() => {
     fetchPrograms();
   }, [fetchPrograms]);
+
+  // Fetch all program transaction records for Excel export
+  const handleExportExcel = async () => {
+    try {
+      setExportLoading(true);
+      setExportError("");
+
+      const response = await fetch(`${API_URL}/programs/export-data`, {
+        credentials: "include",
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to retrieve export data.");
+      }
+
+      setExportActivities(result.activities || []);
+      setShowExportModal(true);
+    } catch (err) {
+      setExportError(err.message || "Unable to retrieve export data.");
+    } finally {
+      setExportLoading(false);
+    }
+  };
 
   // Add program
   const handleAddProgram = async (programData) => {
@@ -245,7 +286,20 @@ export default function ProgramsPage() {
         .some((value) => value.toLowerCase().includes(keyword)),
     );
   }, [programs, search]);
-
+  if (showExportPage) {
+    return (
+      <ExportExcelPage
+        title="PESO Programs - Client Transaction Report"
+        data={exportActivities}
+        filteredData={exportActivities}
+        columns={programExportColumns}
+        fileName="PESO_Programs_Client_Transaction_Report"
+        sheetName="Client Transactions"
+        allowFilteredExport={false}
+        onBack={() => setShowExportPage(false)}
+      />
+    );
+  }
   return (
     <div className="min-w-0 space-y-6 pb-8">
       {/* Page heading */}
@@ -265,15 +319,40 @@ export default function ProgramsPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setProgramModalOpen(true)}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#294F85] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#203E6B]"
-        >
-          <Plus size={17} />
-          Add Program
-        </button>
+        {/* Page actions */}
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <button
+            type="button"
+            onClick={handleExportExcel}
+            disabled={exportLoading}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#294F85] bg-white px-4 py-3 text-sm font-semibold text-[#294F85] transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {exportLoading ? (
+              <LoaderCircle size={17} className="animate-spin" />
+            ) : (
+              <FileSpreadsheet size={17} />
+            )}
+
+            {exportLoading ? "Preparing Excel..." : "Export Excel"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setProgramModalOpen(true)}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#294F85] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#203E6B]"
+          >
+            <Plus size={17} />
+            Add Program
+          </button>
+        </div>
       </div>
+
+      {/* Export error */}
+      {exportError && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3">
+          <p className="text-sm text-red-700">{exportError}</p>
+        </div>
+      )}
 
       {/* Program directory */}
       <ProgramDirectory
@@ -293,7 +372,6 @@ export default function ProgramsPage() {
         onDeleteProgram={handleDeleteProgram}
       />
 
-      {/* Transaction management - independent of programs */}
       <TransactionDirectory />
 
       {/* Add program */}
@@ -352,6 +430,19 @@ export default function ProgramsPage() {
         onConfirm={confirmDeleteProgram}
         loading={deletingProgram}
         variant="danger"
+      />
+
+      {/* Excel export modal */}
+      <ExportExcelModal
+        open={showExportModal}
+        onClose={() => setShowExportModal(false)}
+        title="PESO Programs - Client Transaction Report"
+        data={exportActivities}
+        filteredData={exportActivities}
+        columns={programExportColumns}
+        fileName="peso-programs-client-transaction-report"
+        sheetName="Client Transactions"
+        allowFilteredExport={false}
       />
     </div>
   );

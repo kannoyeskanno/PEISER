@@ -344,7 +344,6 @@ export default function ClientTable({ clients = [], onEdit, onDelete }) {
                   {/* ACTIONS */}
                   <td className="px-5 py-4 align-top">
                     <div className="flex items-center justify-end gap-1">
-                      {/* Add Transaction */}
                       <button
                         type="button"
                         onClick={(event) => {
@@ -352,12 +351,12 @@ export default function ClientTable({ clients = [], onEdit, onDelete }) {
                           openActionsDrawer(client);
                         }}
                         title="Add transaction"
-                        className="rounded-md p-2 text-slate-400 transition hover:bg-emerald-50 hover:text-emerald-700"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-peso-200 px-2.5 py-1.5 text-xs font-medium text-peso-700 transition hover:border-peso-300 hover:bg-peso-50 hover:text-peso-900"
                       >
-                        <ClipboardList size={16} />
+                        <ClipboardList size={14} />
+                        <span>Add Transaction</span>
                       </button>
 
-                      {/* View */}
                       <button
                         type="button"
                         onClick={(event) => {

@@ -1,4 +1,4 @@
-
+import { useNavigate } from "react-router-dom";
 import {
   BriefcaseBusiness,
   CalendarDays,
@@ -29,10 +29,26 @@ export default function ProgramCard({
   onDeleteProgram,
 }) {
   const events = program.events || [];
+  const navigate = useNavigate();
+
+  const openProgram = () => {
+    navigate(`/programs/${program._id}`);
+  };
 
   return (
     <div className="transition hover:bg-slate-50/40">
-      <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
+      <div
+        onClick={openProgram}
+        role="link"
+        tabIndex={0}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            openProgram();
+          }
+        }}
+        className="flex cursor-pointer flex-col gap-3 px-5 py-4 transition hover:bg-slate-50 sm:flex-row sm:items-center"
+      >
         <div className="flex min-w-0 flex-1 items-center gap-4">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[#dbeafe] bg-[#eff6ff] text-[#294F85]">
             <BriefcaseBusiness size={19} />
@@ -52,7 +68,7 @@ export default function ProgramCard({
                 {events.length} {events.length === 1 ? "event" : "events"}
               </span>
 
-              {program.createdAt && (
+              {/* {program.createdAt && (
                 <span className="inline-flex items-center gap-1">
                   <CalendarDays size={12} />
                   Added{" "}
@@ -62,14 +78,11 @@ export default function ProgramCard({
                     year: "numeric",
                   })}
                 </span>
-              )}
+              )} */}
             </div>
           </div>
         </div>
-
         <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-     
-
           <button
             type="button"
             onClick={() => onAddEvent(program)}
@@ -144,39 +157,24 @@ export default function ProgramCard({
               {events.map((event) => (
                 <div
                   key={event._id}
-                  className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center"
+                  className="flex items-center justify-between gap-3 px-4 py-3 transition hover:bg-slate-50"
                 >
-                  <div className="flex min-w-0 flex-1 items-start gap-3">
-                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#eff6ff] text-[#3B65A0]">
-                      <CalendarDays size={15} />
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#eff6ff] text-[#3B65A0]">
+                      <CalendarDays size={16} />
                     </div>
 
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-slate-800">
-                        {event.eventName}
-                      </p>
-
-                      <p className="mt-1 text-[11px] text-[#3B65A0]">
-                        {formatDate(event.eventDate, {
-                          month: "long",
-                          day: "numeric",
-                          year: "numeric",
-                        })}
-                      </p>
-
-                      {event.remarks && (
-                        <p className="mt-1 break-words text-[11px] leading-relaxed text-slate-500">
-                          {event.remarks}
-                        </p>
-                      )}
-                    </div>
+                    <p className="truncate text-xs font-bold text-slate-800">
+                      {event.eventName}
+                    </p>
                   </div>
 
-                  <div className="flex items-center gap-1 sm:justify-end">
+                  <div className="flex shrink-0 items-center gap-1">
                     <button
                       type="button"
                       onClick={() => onEditEvent(program, event)}
                       title="Edit event"
+                      aria-label={`Edit ${event.eventName}`}
                       className="rounded-lg p-2 text-slate-400 transition hover:bg-blue-50 hover:text-[#294F85]"
                     >
                       <Pencil size={15} />
@@ -186,6 +184,7 @@ export default function ProgramCard({
                       type="button"
                       onClick={() => onDeleteEvent(program, event)}
                       title="Delete event"
+                      aria-label={`Delete ${event.eventName}`}
                       className="rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-600"
                     >
                       <Trash2 size={15} />

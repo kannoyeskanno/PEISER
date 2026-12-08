@@ -8,6 +8,8 @@ import ClientDetailsPage from "./features/clients/pages/ClientDetailsPage";
 import ProgramsPage from "./features/programs/pages/ProgramsPage";
 import EmploymentPage from "./features/employment/pages/EmploymentPage";
 
+import ProgramDetailsPage from "./features/programs/pages/ProgramDetailsPage";
+
 export default function App() {
   return (
     <Routes>
@@ -20,7 +22,7 @@ export default function App() {
         <Route path="/programs" element={<ProgramsPage />} />
 
         <Route path="/employment" element={<EmploymentPage />} />
-
+        <Route path="/programs/:programId" element={<ProgramDetailsPage />} />
         <Route
           path="/job-fairs"
           element={<Placeholder title="Job Fairs & Activities" />}

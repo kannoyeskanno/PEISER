@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 const clientActivitySchema = new mongoose.Schema(
@@ -43,10 +42,13 @@ const clientActivitySchema = new mongoose.Schema(
       default: null,
     },
 
-    transaction: {
-      type: String,
+    transactions: {
+      type: [String],
       required: true,
-      trim: true,
+      validate: {
+        validator: (value) => Array.isArray(value) && value.length > 0,
+        message: "Please select at least one transaction.",
+      },
     },
 
     transactionDate: {
@@ -98,14 +100,11 @@ const clientActivitySchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-  }
+  },
 );
 
 clientActivitySchema.index({ clientId: 1, createdAt: -1 });
 
-const ClientActivity = mongoose.model(
-  "ClientActivity",
-  clientActivitySchema
-);
+const ClientActivity = mongoose.model("ClientActivity", clientActivitySchema);
 
 export default ClientActivity;

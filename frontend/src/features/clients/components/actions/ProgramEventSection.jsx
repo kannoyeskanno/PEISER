@@ -1,23 +1,12 @@
-import {
-  BriefcaseBusiness,
-  LoaderCircle,
-  Save,
-  X,
-} from "lucide-react";
+import { BriefcaseBusiness, LoaderCircle, Save, X } from "lucide-react";
 import CustomDropdown from "./CustomDropdown";
-import {
-  Field,
-  inputClass,
-  SectionHeading,
-} from "./ActionFormPrimitives";
+import { Field, inputClass, SectionHeading } from "./ActionFormPrimitives";
 
 export default function ProgramEventSection({
-  programs,
   selectedProgram,
   selectedEvent,
   programOptions,
   eventOptions,
-  form,
   updateForm,
   loadingPrograms,
   saving,
@@ -31,8 +20,6 @@ export default function ProgramEventSection({
 }) {
   const resetNewEvent = () => {
     updateNewEvent("eventName", "");
-    updateNewEvent("eventDate", "");
-    updateNewEvent("remarks", "");
   };
 
   return (
@@ -68,9 +55,7 @@ export default function ProgramEventSection({
           emptyMessage="No PESO programs found. Add a program first."
           renderOption={(option) => (
             <>
-              <p className="text-sm font-bold text-[#172B49]">
-                {option.label}
-              </p>
+              <p className="text-sm font-bold text-[#172B49]">{option.label}</p>
               <p className="mt-0.5 text-[10px] text-slate-500">
                 {option.description}
               </p>
@@ -118,29 +103,12 @@ export default function ProgramEventSection({
           }}
           addActionLabel="Add New Event"
           renderOption={(option) => (
-            <div>
-              <p className="text-sm font-bold text-[#172B49]">
-                {option.label}
-              </p>
-              <p className="mt-1 text-[10px] text-slate-500">
-                Event Date: {option.description}
-              </p>
-            </div>
+            <p className="text-sm font-bold text-[#172B49]">{option.label}</p>
           )}
           renderValue={(option) => (
-            <>
-              <p className="truncate text-sm font-bold text-[#172B49]">
-                {option.label}
-              </p>
-              <p className="mt-0.5 text-[10px] text-slate-500">
-                {selectedEvent?.eventDate
-                  ? new Date(selectedEvent.eventDate).toLocaleDateString(
-                      "en-PH",
-                      { month: "long", day: "numeric", year: "numeric" },
-                    )
-                  : ""}
-              </p>
-            </>
+            <p className="truncate text-sm font-bold text-[#172B49]">
+              {option.label}
+            </p>
           )}
         />
 
@@ -161,7 +129,10 @@ export default function ProgramEventSection({
 
               <button
                 type="button"
-                onClick={() => setShowNewEventForm(false)}
+                onClick={() => {
+                  setShowNewEventForm(false);
+                  resetNewEvent();
+                }}
                 disabled={savingEvent}
                 className="rounded-lg p-1.5 text-slate-400 transition hover:bg-white hover:text-slate-700 disabled:opacity-50"
                 aria-label="Close new event form"
@@ -170,50 +141,26 @@ export default function ProgramEventSection({
               </button>
             </div>
 
-            <div className="space-y-3">
-              <Field label="Event Name" required>
-                <input
-                  type="text"
-                  value={newEvent.eventName}
-                  onChange={(event) =>
-                    updateNewEvent("eventName", event.target.value)
-                  }
-                  placeholder="Enter event name"
-                  className={inputClass}
-                  disabled={savingEvent}
-                />
-              </Field>
-
-              <Field label="Event Date" required>
-                <input
-                  type="date"
-                  value={newEvent.eventDate}
-                  onChange={(event) =>
-                    updateNewEvent("eventDate", event.target.value)
-                  }
-                  className={inputClass}
-                  disabled={savingEvent}
-                />
-              </Field>
-
-              <Field label="Remarks">
-                <textarea
-                  rows={2}
-                  value={newEvent.remarks}
-                  onChange={(event) =>
-                    updateNewEvent("remarks", event.target.value)
-                  }
-                  placeholder="Optional event remarks"
-                  className={inputClass}
-                  disabled={savingEvent}
-                />
-              </Field>
-            </div>
+            <Field label="Event Name" required>
+              <input
+                type="text"
+                value={newEvent.eventName}
+                onChange={(event) =>
+                  updateNewEvent("eventName", event.target.value)
+                }
+                placeholder="Enter event name"
+                className={inputClass}
+                disabled={savingEvent}
+              />
+            </Field>
 
             <div className="mt-4 flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setShowNewEventForm(false)}
+                onClick={() => {
+                  setShowNewEventForm(false);
+                  resetNewEvent();
+                }}
                 disabled={savingEvent}
                 className="rounded-lg px-3 py-2 text-xs font-semibold text-slate-500 transition hover:bg-white disabled:opacity-50"
               >
@@ -223,7 +170,7 @@ export default function ProgramEventSection({
               <button
                 type="button"
                 onClick={handleAddEvent}
-                disabled={savingEvent}
+                disabled={savingEvent || !newEvent.eventName?.trim()}
                 className="inline-flex items-center gap-2 rounded-lg bg-[#294F85] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#203E6B] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {savingEvent ? (

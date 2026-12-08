@@ -10,16 +10,12 @@ export default function EventModal({
   program,
 }) {
   const [eventName, setEventName] = useState("");
-  const [eventDate, setEventDate] = useState("");
-  const [remarks, setRemarks] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
     if (!open) return;
 
     setEventName(event?.eventName || "");
-    setEventDate(event?.eventDate ? String(event.eventDate).slice(0, 10) : "");
-    setRemarks(event?.remarks || "");
     setError("");
   }, [open, event]);
 
@@ -40,16 +36,16 @@ export default function EventModal({
     e.preventDefault();
     setError("");
 
-    if (!eventName.trim() || !eventDate) {
-      setError("Event name and date are required.");
+    const trimmedName = eventName.trim();
+
+    if (!trimmedName) {
+      setError("Event name is required.");
       return;
     }
 
     try {
       await onSave({
-        eventName: eventName.trim(),
-        eventDate,
-        remarks: remarks.trim(),
+        eventName: trimmedName,
       });
 
       onClose();
@@ -78,7 +74,7 @@ export default function EventModal({
 
             <p className="mt-1 text-xs text-slate-500">
               {program?.shortTitle || program?.title || "Program"} · Enter the
-              details of this event.
+              event name.
             </p>
           </div>
 
@@ -87,6 +83,7 @@ export default function EventModal({
             onClick={onClose}
             disabled={saving}
             className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
+            aria-label="Close modal"
           >
             <X size={19} />
           </button>
@@ -100,39 +97,13 @@ export default function EventModal({
 
             <input
               autoFocus
+              type="text"
               value={eventName}
               onChange={(e) => setEventName(e.target.value)}
               placeholder="Enter event name"
               maxLength={150}
-              className="w-full rounded-lg border border-slate-300 px-3.5 py-3 text-sm outline-none transition focus:border-[#3B65A0] focus:ring-2 focus:ring-[#3B65A0]/10"
-            />
-          </div>
-
-          <div>
-            <label className="mb-2 block text-xs font-semibold text-slate-700">
-              Event Date <span className="text-red-500">*</span>
-            </label>
-
-            <input
-              type="date"
-              value={eventDate}
-              onChange={(e) => setEventDate(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3.5 py-3 text-sm outline-none transition focus:border-[#3B65A0] focus:ring-2 focus:ring-[#3B65A0]/10"
-            />
-          </div>
-
-          <div>
-            <label className="mb-2 block text-xs font-semibold text-slate-700">
-              Remarks
-            </label>
-
-            <textarea
-              rows={3}
-              value={remarks}
-              onChange={(e) => setRemarks(e.target.value)}
-              placeholder="Additional event details..."
-              maxLength={1000}
-              className="w-full resize-none rounded-lg border border-slate-300 px-3.5 py-3 text-sm outline-none transition focus:border-[#3B65A0] focus:ring-2 focus:ring-[#3B65A0]/10"
+              disabled={saving}
+              className="w-full rounded-lg border border-slate-300 px-3.5 py-3 text-sm uppercase outline-none transition focus:border-[#3B65A0] focus:ring-2 focus:ring-[#3B65A0]/10 disabled:bg-slate-50"
             />
           </div>
 
@@ -147,24 +118,18 @@ export default function EventModal({
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="rounded-lg border border-slate-300 px-4 py-2.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+              className="rounded-lg border border-slate-300 px-4 py-2.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
             >
               Cancel
             </button>
 
             <button
               type="submit"
-              disabled={saving}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#294F85] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#203E6B] disabled:opacity-60"
+              disabled={saving || !eventName.trim()}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#294F85] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#203E6B] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {saving && (
-                <LoaderCircle size={14} className="animate-spin" />
-              )}
-              {saving
-                ? "Saving..."
-                : event
-                  ? "Update Event"
-                  : "Save Event"}
+              {saving && <LoaderCircle size={14} className="animate-spin" />}
+              {saving ? "Saving..." : event ? "Update Event" : "Save Event"}
             </button>
           </div>
         </form>

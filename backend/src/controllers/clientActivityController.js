@@ -1,12 +1,16 @@
-
 import mongoose from "mongoose";
 import Client from "../models/Client.js";
 import ClientActivity from "../models/ClientActivity.js";
 
-// CREATE CLIENT ACTIVITY
+const PLACEMENT_TRANSACTION = "Placement Referral/Order";
+
 export const createClientActivity = async (req, res) => {
   try {
     const { id: clientId } = req.params;
+
+    // --------------------------------------------------
+    // VALIDATE CLIENT
+    // --------------------------------------------------
 
     if (!mongoose.isValidObjectId(clientId)) {
       return res.status(400).json({
@@ -24,6 +28,10 @@ export const createClientActivity = async (req, res) => {
       });
     }
 
+    // --------------------------------------------------
+    // REQUEST DATA
+    // --------------------------------------------------
+
     const {
       programId,
       programTitle,
@@ -31,7 +39,7 @@ export const createClientActivity = async (req, res) => {
       eventId,
       eventName,
       eventDate,
-      transaction,
+      transactions,
       transactionDate,
       remarks,
       peisRegistrationStatus,
@@ -42,74 +50,151 @@ export const createClientActivity = async (req, res) => {
       employmentDate,
     } = req.body;
 
-    // Required field validation
+    // --------------------------------------------------
+    // VALIDATE PROGRAM
+    // --------------------------------------------------
+
     if (
       !programId ||
       !mongoose.isValidObjectId(programId) ||
-      !programTitle?.trim()
+      typeof programTitle !== "string" ||
+      !programTitle.trim()
     ) {
       return res.status(400).json({
         success: false,
-        message: "A valid PESO program is required.",
+        message: "Select a valid PESO program.",
       });
     }
+
+    // --------------------------------------------------
+    // VALIDATE EVENT
+    // --------------------------------------------------
 
     if (
       !eventId ||
       !mongoose.isValidObjectId(eventId) ||
-      !eventName?.trim()
+      typeof eventName !== "string" ||
+      !eventName.trim()
     ) {
       return res.status(400).json({
         success: false,
-        message: "A valid program event is required.",
+        message: "Select a valid program event.",
       });
     }
 
-    if (!transaction?.trim()) {
+    // --------------------------------------------------
+    // VALIDATE TRANSACTIONS
+    // --------------------------------------------------
+
+    if (!Array.isArray(transactions) || transactions.length === 0) {
       return res.status(400).json({
         success: false,
-        message: "Transaction is required.",
+        message: "Select at least one transaction.",
       });
     }
 
-    if (
-      !transactionDate ||
-      Number.isNaN(new Date(transactionDate).getTime())
-    ) {
+    const normalizedTransactions = [
+      ...new Set(
+        transactions
+          .filter((transaction) => typeof transaction === "string")
+          .map((transaction) => transaction.trim())
+          .filter(Boolean),
+      ),
+    ];
+
+    if (normalizedTransactions.length === 0) {
       return res.status(400).json({
         success: false,
-        message: "A valid transaction date is required.",
+        message: "Select at least one valid transaction.",
       });
     }
 
-    const isPlacement =
-      transaction.trim() === "Placement Referral/Order";
-
-    if (
-      isPlacement &&
-      (!peisRegistrationStatus?.trim() ||
-        !employerName?.trim() ||
-        !employerAddress?.trim() ||
-        !position?.trim() ||
-        !employmentType?.trim() ||
-        !employmentDate ||
-        Number.isNaN(new Date(employmentDate).getTime()))
-    ) {
+    if (normalizedTransactions.length !== transactions.length) {
       return res.status(400).json({
         success: false,
-        message: "Complete all required placement details.",
+        message: "One or more selected transactions are invalid.",
       });
     }
+
+    // --------------------------------------------------
+    // VALIDATE TRANSACTION DATE
+    // --------------------------------------------------
+
+    if (!transactionDate || Number.isNaN(new Date(transactionDate).getTime())) {
+      return res.status(400).json({
+        success: false,
+        message: "Select a valid transaction date.",
+      });
+    }
+
+    // --------------------------------------------------
+    // PLACEMENT VALIDATION
+    // --------------------------------------------------
+
+    const isPlacement = normalizedTransactions.includes(PLACEMENT_TRANSACTION);
+
+    if (isPlacement) {
+      if (!peisRegistrationStatus?.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Placement Details: Select the PEIS registration status.",
+        });
+      }
+
+      if (!employerName?.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Placement Details: Enter the employer name.",
+        });
+      }
+
+      if (!employerAddress?.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Placement Details: Enter the employer address.",
+        });
+      }
+
+      if (!position?.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Placement Details: Enter the job position.",
+        });
+      }
+
+      if (!employmentType?.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Placement Details: Select the employment type.",
+        });
+      }
+
+      if (!employmentDate || Number.isNaN(new Date(employmentDate).getTime())) {
+        return res.status(400).json({
+          success: false,
+          message: "Placement Details: Select a valid employment date.",
+        });
+      }
+    }
+
+    // --------------------------------------------------
+    // SAVE CLIENT ACTIVITY
+    // --------------------------------------------------
 
     const activity = await ClientActivity.create({
       clientId,
+
       programId,
       programTitle: programTitle.trim(),
       shortTitle: shortTitle?.trim() || "",
+
       eventId,
       eventName: eventName.trim(),
       eventDate: eventDate || null,
-      transaction: transaction.trim(),
+
+      // Save multiple transactions as an array.
+      transactions: normalizedTransactions,
+
       transactionDate,
       remarks: remarks?.trim() || "",
 
@@ -125,20 +210,35 @@ export const createClientActivity = async (req, res) => {
 
     return res.status(201).json({
       success: true,
-      message: "Client activity saved successfully.",
+      message: "Client activity registered successfully.",
       data: activity,
     });
   } catch (error) {
     console.error("Create client activity error:", error);
 
+    // Mongoose validation errors
+    if (error.name === "ValidationError") {
+      const validationMessages = Object.values(error.errors).map(
+        (item) => item.message,
+      );
+
+      return res.status(400).json({
+        success: false,
+        message: validationMessages.join(" "),
+      });
+    }
+
     return res.status(500).json({
       success: false,
-      message: "Unable to save client activity.",
+      message: "Unable to register client activity. Please try again.",
     });
   }
 };
 
+// --------------------------------------------------
 // GET CLIENT ACTIVITIES
+// --------------------------------------------------
+
 export const getClientActivities = async (req, res) => {
   try {
     const { id: clientId } = req.params;
@@ -150,7 +250,9 @@ export const getClientActivities = async (req, res) => {
       });
     }
 
-    const clientExists = await Client.exists({ _id: clientId });
+    const clientExists = await Client.exists({
+      _id: clientId,
+    });
 
     if (!clientExists) {
       return res.status(404).json({

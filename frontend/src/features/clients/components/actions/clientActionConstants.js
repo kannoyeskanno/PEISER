@@ -24,7 +24,7 @@ export const EMPLOYMENT_TYPES = [
 export const INITIAL_FORM = {
   programId: "",
   eventId: "",
-  transaction: "",
+  transactions: [],
   peisRegistrationStatus: "",
   employerName: "",
   employerAddress: "",
@@ -35,6 +35,6 @@ export const INITIAL_FORM = {
 
 export const INITIAL_NEW_EVENT = {
   eventName: "",
-  eventDate: "",
-  remarks: "",
+  // eventDate: "",
+  // remarks: "",
 };

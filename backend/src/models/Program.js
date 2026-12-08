@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 const eventSchema = new mongoose.Schema(
@@ -9,18 +8,8 @@ const eventSchema = new mongoose.Schema(
       trim: true,
       maxlength: 150,
     },
-    eventDate: {
-      type: Date,
-      required: true,
-    },
-    remarks: {
-      type: String,
-      trim: true,
-      default: "",
-      maxlength: 1000,
-    },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 const programSchema = new mongoose.Schema(
@@ -43,7 +32,7 @@ const programSchema = new mongoose.Schema(
       default: [],
     },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 programSchema.index({ title: 1 }, { unique: true });
